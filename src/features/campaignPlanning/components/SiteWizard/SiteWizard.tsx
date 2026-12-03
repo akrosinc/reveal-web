@@ -147,10 +147,7 @@ const SiteWizard = ({ map, geometry, areaName, catchment, snapGeometries, site, 
   const { t } = useTranslation();
   const steps = site ? EDIT_STEPS : STEPS[geometry];
   const allowsManyPoints = geometry === 'polygon';
-  const types = useMemo(
-    () => SITE_TYPES.filter(type => type.geometry === geometry && (!typeIds || typeIds.includes(type.id))),
-    [geometry, typeIds]
-  );
+  const types = useMemo(() => SITE_TYPES.filter(type => type.geometry === geometry), [geometry]);
   const [step, setStep] = useState<Step>(steps[0]);
   const [name, setName] = useState(site?.name ?? '');
   const [typeId, setTypeId] = useState(site?.typeId ?? '');
@@ -565,11 +562,14 @@ const SiteWizard = ({ map, geometry, areaName, catchment, snapGeometries, site, 
             <option value="" disabled>
               {t('campaignPlanning.selectSiteType')}
             </option>
-            {types.map(type => (
-              <option key={type.id} value={type.id}>
-                {type.label}
-              </option>
-            ))}
+            {types.map(type => {
+              const isFull = !!typeIds && !typeIds.includes(type.id);
+              return (
+                <option key={type.id} value={type.id} disabled={isFull}>
+                  {isFull ? t('campaignPlanning.siteTypeFull', { label: type.label }) : type.label}
+                </option>
+              );
+            })}
           </select>
         </>
       ) : (

@@ -562,6 +562,7 @@
     "finishShape": "Finish",
     "sitesCatchmentOnly": "Sites can only be added at the catchment level",
     "noSitesLeftToAdd": "No sites left to add. Raise the target first",
+    "siteTypeFull": "{{label}} (none left to add)",
     "zonesSchoolsCatchmentOnly": "Zones and schools can only be edited at the catchment level",
     "back": "Back",
     "next": "Next",
