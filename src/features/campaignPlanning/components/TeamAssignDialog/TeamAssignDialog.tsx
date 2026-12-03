@@ -9,13 +9,13 @@ import styles from './TeamAssignDialog.module.css';
 interface Props {
   planId: string;
   locationId: string;
-  locationName: string;
+  subtitle: string;
   teams: Team[];
   onDone: () => void;
   onClose: () => void;
 }
 
-const TeamAssignDialog = ({ planId, locationId, locationName, teams, onDone, onClose }: Props) => {
+const TeamAssignDialog = ({ planId, locationId, subtitle, teams, onDone, onClose }: Props) => {
   const { t } = useTranslation();
   const [teamLocations, setTeamLocations] = useState<Record<string, string[]>>();
   const [selectedId, setSelectedId] = useState<string>();
@@ -54,11 +54,7 @@ const TeamAssignDialog = ({ planId, locationId, locationName, teams, onDone, onC
   };
 
   return (
-    <DeckModal
-      title={t('campaignPlanning.selectTeam')}
-      subtitle={t('campaignPlanning.catchment', { name: locationName })}
-      onClose={onClose}
-    >
+    <DeckModal title={t('campaignPlanning.selectTeam')} subtitle={subtitle} onClose={onClose}>
       {!teamLocations ? (
         <div className={styles.loading}>{t('campaignPlanning.loadingTeams')}</div>
       ) : (

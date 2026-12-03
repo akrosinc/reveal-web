@@ -155,6 +155,7 @@ export interface Site {
   identifier: string;
   name: string;
   typeId: string;
+  subtype?: LocationSubtype;
   geometry: SiteGeometry;
   locations: GeoJSON.Point[];
   boundary?: GeoJSON.Polygon;

@@ -1,5 +1,5 @@
 import { GeoJSONSource, Map, MapMouseEvent } from 'mapbox-gl';
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BsArrowCounterclockwise, BsCheckLg, BsX } from 'react-icons/bs';
 import { POINT_SITE_RADIUS_M, SITE_COLOR, SITE_SNAP_TOLERANCE_PX, SITE_TYPES } from '../../constants';
@@ -163,6 +163,10 @@ const SiteWizard = ({ map, geometry, areaName, catchment, snapGeometries, site, 
   );
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const card = useRef<HTMLFormElement>(null);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [isMoving, setIsMoving] = useState(false);
+  const stopMoving = useRef<() => void>();
   const drag = useRef<{ index: number; position: Position }>();
   const segments = useMemo(() => getSnapSegments(snapGeometries), [snapGeometries]);
   const catchmentSegments = useMemo(() => (catchment ? getSnapSegments([catchment]) : []), [catchment]);
@@ -381,6 +385,62 @@ const SiteWizard = ({ map, geometry, areaName, catchment, snapGeometries, site, 
     t
   ]);
 
+  useEffect(() => () => stopMoving.current?.(), []);
+
+  useEffect(() => {
+    const element = card.current;
+    const parent = element?.offsetParent;
+    if (!element || !parent || typeof ResizeObserver === 'undefined') return;
+    const keepInside = () => {
+      const rect = element.getBoundingClientRect();
+      const bounds = parent.getBoundingClientRect();
+      const x = Math.min(0, bounds.right - rect.right) || Math.max(0, bounds.left - rect.left);
+      const y = Math.min(0, bounds.bottom - rect.bottom) || Math.max(0, bounds.top - rect.top);
+      if (x || y) setOffset(current => ({ x: current.x + x, y: current.y + y }));
+    };
+    const observer = new ResizeObserver(keepInside);
+    observer.observe(element);
+    window.addEventListener('resize', keepInside);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', keepInside);
+    };
+  }, []);
+
+  const startMoving = (e: PointerEvent<HTMLDivElement>) => {
+    const element = card.current;
+    const parent = element?.offsetParent;
+    if (e.button !== 0 || !element || !parent || (e.target as Element).closest('button')) return;
+    e.preventDefault();
+    const start = { x: e.clientX, y: e.clientY, offset };
+    const rect = element.getBoundingClientRect();
+    const bounds = parent.getBoundingClientRect();
+    const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
+    const move = (event: globalThis.PointerEvent) =>
+      setOffset({
+        x: clamp(
+          start.offset.x + event.clientX - start.x,
+          start.offset.x + bounds.left - rect.left,
+          start.offset.x + bounds.right - rect.right
+        ),
+        y: clamp(
+          start.offset.y + event.clientY - start.y,
+          start.offset.y + bounds.top - rect.top,
+          start.offset.y + bounds.bottom - rect.bottom
+        )
+      });
+    const stop = () => {
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', stop);
+      stopMoving.current = undefined;
+      setIsMoving(false);
+    };
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', stop);
+    stopMoving.current = stop;
+    setIsMoving(true);
+  };
+
   const undo = () => {
     if (isClosed) setIsClosed(false);
     else setVertices(current => current.slice(0, -1));
@@ -440,8 +500,18 @@ const SiteWizard = ({ map, geometry, areaName, catchment, snapGeometries, site, 
   const title = site ? t('campaignPlanning.editSite', { name: site.name }) : t('campaignPlanning.addSite');
 
   return (
-    <form className={styles.card} onSubmit={submit} aria-label={title}>
-      <div className={styles.header}>
+    <form
+      ref={card}
+      className={styles.card}
+      style={{ transform: `translate(calc(-50% + ${offset.x}px), ${offset.y}px)` }}
+      onSubmit={submit}
+      aria-label={title}
+    >
+      <div
+        className={isMoving ? `${styles.header} ${styles.moving}` : styles.header}
+        title={t('campaignPlanning.dragToMove')}
+        onPointerDown={startMoving}
+      >
         <div>
           <div className={styles.title}>{title}</div>
           <div className={styles.subtitle}>{t('campaignPlanning.catchment', { name: areaName })}</div>

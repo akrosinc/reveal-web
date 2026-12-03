@@ -11,11 +11,12 @@ import {
   isPolygonInside,
   isSelfIntersecting,
   Position,
+  removeSiteLocations,
   toCustomLocationRequest,
   toPolygon,
   toSites
 } from './sites';
-import { CustomLocation } from '../providers/types';
+import { CustomLocation, LocationFeature } from '../providers/types';
 
 const square: GeoJSON.Polygon = {
   type: 'Polygon',
@@ -223,6 +224,11 @@ describe('toCustomLocationRequest', () => {
     );
     expect(toCustomLocationRequest(site('mobile', 'point'), 'catchment-1').tagName).toBeUndefined();
   });
+
+  it('preserves the HPV subtype when editing a combined school HPV site', () => {
+    const hpvSite = { ...site('school_hpv', 'point'), identifier: 'site-1', subtype: 'HPV' as const };
+    expect(toCustomLocationRequest(hpvSite, 'catchment-1').locationSubtype).toBe('HPV');
+  });
 });
 
 describe('toSites', () => {
@@ -264,7 +270,47 @@ describe('toSites', () => {
     ]);
   });
 
-  it('skips locations of a type the page does not know', () => {
-    expect(toSites([location('site-c', square, 'catchment-1', 'HPV')])).toEqual([]);
+  it('includes HPV sites in the combined school HPV type and preserves their subtype', () => {
+    expect(toSites([location('hpv-site', square, 'catchment-1', 'HPV')])).toEqual([
+      {
+        identifier: 'hpv-site',
+        name: 'hpv-site',
+        typeId: 'school_hpv',
+        subtype: 'HPV',
+        geometry: 'point',
+        locations: [],
+        boundary: square,
+        radius: 1000
+      }
+    ]);
+  });
+});
+
+describe('removeSiteLocations', () => {
+  const location = (identifier: string, geographicLevel: string, locationSubtype?: 'OUTREACH'): LocationFeature => ({
+    identifier,
+    type: 'Feature',
+    geometry: square,
+    properties: {
+      name: identifier,
+      geographicLevel,
+      parentIdentifier: 'catchment',
+      childrenNumber: 0,
+      locationSubtype,
+      id: identifier,
+      metadata: []
+    },
+    ancestry: []
+  });
+
+  it('keeps areas and drops sites, site points and custom locations', () => {
+    const locations = [
+      location('catchment', 'catchment'),
+      location('site', 'site'),
+      location('point', 'sitepoint'),
+      location('custom', 'catchment', 'OUTREACH'),
+      location('upper', 'SITE')
+    ];
+    expect(removeSiteLocations(locations).map(item => item.identifier)).toEqual(['catchment']);
   });
 });

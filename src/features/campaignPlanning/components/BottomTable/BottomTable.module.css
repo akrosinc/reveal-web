@@ -118,7 +118,7 @@
 .columnsMenu .columnsItem {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   border-radius: 8px;
   padding: 5px 9px !important;
   font-size: 12px;
@@ -141,10 +141,28 @@
   text-overflow: ellipsis;
 }
 
-.columnsCheck {
+.columnsBox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
-  font-size: 12px;
-  color: var(--teal);
+  width: 15px;
+  height: 15px;
+  border: 1.5px solid var(--control-line);
+  border-radius: 4px;
+  background: var(--surface-strong);
+  font-size: 10px;
+  color: #fff;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.columnsBoxChecked {
+  border-color: var(--teal);
+  background: var(--teal);
+}
+
+.columnsMenu .columnsItem:hover .columnsBox {
+  border-color: var(--teal);
 }
 
 .scroll {

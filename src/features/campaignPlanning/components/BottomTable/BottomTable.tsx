@@ -146,10 +146,12 @@ const BottomTable = ({ rows, locations, datasets, isLoading, isOpen, isNarrow, o
                     className={styles.columnsItem}
                     onClick={() => toggleColumn(column.id)}
                   >
+                    <span className={isShown ? `${styles.columnsBox} ${styles.columnsBoxChecked}` : styles.columnsBox}>
+                      {isShown && <BsCheckLg />}
+                    </span>
                     <span className={styles.columnsName} title={column.name}>
                       {column.name}
                     </span>
-                    {isShown && <BsCheckLg className={styles.columnsCheck} />}
                   </Dropdown.Item>
                 );
               })}

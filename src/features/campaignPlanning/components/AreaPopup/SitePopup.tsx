@@ -8,10 +8,12 @@ import styles from './AreaPopup.module.css';
 
 interface Props {
   site: Site;
+  hasTeams: boolean;
+  onAssignTeam: () => void;
   onClose: () => void;
 }
 
-const SitePopup = ({ site, onClose }: Props) => {
+const SitePopup = ({ site, hasTeams, onAssignTeam, onClose }: Props) => {
   const { t } = useTranslation();
   const canAssignTeam = useAuthorization([CAMPAIGN_PLANNING_ASSIGN_TO_TEAM]);
   const Icon = site.geometry === 'polygon' ? BsPentagonFill : BsGeoAltFill;
@@ -36,9 +38,14 @@ const SitePopup = ({ site, onClose }: Props) => {
       </div>
 
       <div className={styles.actions}>
-        {canAssignTeam && (
-          <button type="button" id="campaign-planning-site-assign-team" className={styles.primary} disabled>
-            {t('campaignPlanning.assignToTeam')}
+        {hasTeams && canAssignTeam && (
+          <button
+            type="button"
+            id="campaign-planning-site-assign-team"
+            className={styles.primary}
+            onClick={onAssignTeam}
+          >
+            {t('campaignPlanning.assignTeam')}
           </button>
         )}
       </div>

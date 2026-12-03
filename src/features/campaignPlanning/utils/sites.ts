@@ -20,7 +20,14 @@ import {
   SITE_SNAP_TOLERANCE_PX,
   SITE_TYPES
 } from '../constants';
-import { CustomLocation, CustomLocationRequest, LocationSubtype, Site, SiteCounts } from '../providers/types';
+import {
+  CustomLocation,
+  CustomLocationRequest,
+  LocationFeature,
+  LocationSubtype,
+  Site,
+  SiteCounts
+} from '../providers/types';
 
 export type Position = [number, number];
 
@@ -172,12 +179,12 @@ export const isPolygonInside = (ring: Position[], geometry: GeoJSON.Geometry) =>
   return !outside || area(outside) <= Math.max(1, area(drawn) * 1e-6);
 };
 
-export const getSiteSubtype = (typeId: string): LocationSubtype =>
-  SITE_TYPES.find(type => type.id === typeId)?.subtype ?? 'OUTREACH';
+export const getSiteSubtype = (typeId: string, subtype?: LocationSubtype): LocationSubtype =>
+  subtype ?? SITE_TYPES.find(type => type.id === typeId)?.subtype ?? 'OUTREACH';
 
 export const toCustomLocationRequest = (site: Site, parentLocationId: string): CustomLocationRequest => ({
   parentLocationIdentifier: parentLocationId,
-  locationSubtype: getSiteSubtype(site.typeId),
+  locationSubtype: getSiteSubtype(site.typeId, site.subtype),
   name: site.name,
   boundaryGeographicLevelName: SITE_BOUNDARY_LEVEL,
   pointGeographicLevelName: SITE_POINT_LEVEL,
@@ -190,7 +197,11 @@ export const toSites = (locations: CustomLocation[]): Site[] =>
   locations
     .filter(location => location.geometry?.type === 'Polygon')
     .flatMap(boundary => {
-      const type = SITE_TYPES.find(item => item.subtype === boundary.properties.locationSubtype);
+      const type = SITE_TYPES.find(
+        item =>
+          item.subtype === boundary.properties.locationSubtype ||
+          (item.id === 'school_hpv' && boundary.properties.locationSubtype === 'HPV')
+      );
       if (!type) return [];
       const points = locations
         .filter(
@@ -203,6 +214,7 @@ export const toSites = (locations: CustomLocation[]): Site[] =>
           identifier: boundary.identifier,
           name: boundary.properties.name,
           typeId: type.id,
+          ...(boundary.properties.locationSubtype !== type.subtype && { subtype: boundary.properties.locationSubtype }),
           geometry: type.geometry,
           locations: points,
           boundary: boundary.geometry as GeoJSON.Polygon,
@@ -210,3 +222,12 @@ export const toSites = (locations: CustomLocation[]): Site[] =>
         }
       ];
     });
+
+const SITE_LEVELS = [SITE_BOUNDARY_LEVEL, SITE_POINT_LEVEL];
+
+/** Drops sites and their points from location-data, which returns them as children of their catchment. */
+export const removeSiteLocations = (locations: LocationFeature[]): LocationFeature[] =>
+  locations.filter(
+    location =>
+      !location.properties.locationSubtype && !SITE_LEVELS.includes(location.properties.geographicLevel?.toLowerCase())
+  );
