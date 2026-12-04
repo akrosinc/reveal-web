@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { BsGeoAltFill, BsPentagonFill, BsX } from 'react-icons/bs';
 import { CAMPAIGN_PLANNING_ASSIGN_TO_TEAM } from '../../../../constants';
 import { useAuthorization } from '../../../../hooks/useAuthorization';
-import { LocationTeam, Site, Team } from '../../providers/types';
+import { LocationTeam, Site } from '../../providers/types';
 import { getSiteTypeName } from '../../utils/sites';
 import styles from './AreaPopup.module.css';
 import PopupTeams from './PopupTeams';
@@ -10,13 +10,14 @@ import PopupTeams from './PopupTeams';
 interface Props {
   site: Site;
   assignedTeams: LocationTeam[];
-  teams: Team[];
+  hasTeams: boolean;
   isSavingTeam: boolean;
-  onToggleTeam: (team: Team, isAssigned: boolean) => void;
+  onAssignTeam: () => void;
+  onUnassignTeam: (teamId: string) => void;
   onClose: () => void;
 }
 
-const SitePopup = ({ site, assignedTeams, teams, isSavingTeam, onToggleTeam, onClose }: Props) => {
+const SitePopup = ({ site, assignedTeams, hasTeams, isSavingTeam, onAssignTeam, onUnassignTeam, onClose }: Props) => {
   const { t } = useTranslation();
   const canAssignTeam = useAuthorization([CAMPAIGN_PLANNING_ASSIGN_TO_TEAM]);
   const Icon = site.geometry === 'polygon' ? BsPentagonFill : BsGeoAltFill;
@@ -41,12 +42,24 @@ const SitePopup = ({ site, assignedTeams, teams, isSavingTeam, onToggleTeam, onC
       </div>
 
       <PopupTeams
-        teams={teams}
         assignedTeams={assignedTeams}
-        canAssign={canAssignTeam}
+        canUnassign={canAssignTeam}
         isSaving={isSavingTeam}
-        onToggleTeam={onToggleTeam}
+        onUnassign={onUnassignTeam}
       />
+
+      <div className={styles.actions}>
+        {hasTeams && canAssignTeam && (
+          <button
+            type="button"
+            id="campaign-planning-site-assign-team"
+            className={styles.primary}
+            onClick={onAssignTeam}
+          >
+            {t('campaignPlanning.assignToTeam')}
+          </button>
+        )}
+      </div>
     </div>
   );
 };

@@ -65,11 +65,6 @@ export const getTeamLocations = async (teamId: string, planId: string): Promise<
   return data;
 };
 
-export const getLocation = async (locationId: string): Promise<LocationFeature> => {
-  const data = await api.get<LocationFeature>(`location/${locationId}`).then(response => response.data);
-  return data;
-};
-
 export const assignLocationsToTeam = async (teamId: string, locationIds: string[], planId: string): Promise<void> => {
   await api.post(`plan/assignLocationsToTeam/${planId}`, {
     organizationIdentifier: teamId,

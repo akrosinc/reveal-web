@@ -57,8 +57,6 @@ interface Props {
   ) => Promise<void>;
   onRasterDatasetDelete: (raster: RasterDataset) => Promise<void>;
   teams: Team[];
-  shownTeamId?: string;
-  onTeamClick: (team: Team) => void;
   isHierarchyLoading: boolean;
   isDatasetsLoading: boolean;
   isTeamsLoading: boolean;
@@ -93,8 +91,6 @@ const LeftPanel = ({
   onRasterDatasetSave,
   onRasterDatasetDelete,
   teams,
-  shownTeamId,
-  onTeamClick,
   isHierarchyLoading,
   isDatasetsLoading,
   isTeamsLoading,
@@ -313,16 +309,7 @@ const LeftPanel = ({
                   <Skeleton widths={['72%']} />
                 ) : teams.length ? (
                   teams.map(team => (
-                    <button
-                      key={team.identifier}
-                      type="button"
-                      className={
-                        team.identifier === shownTeamId ? `${styles.teamRow} ${styles.teamSelected}` : styles.teamRow
-                      }
-                      title={t('campaignPlanning.showTeamPlaces', { name: team.name })}
-                      aria-pressed={team.identifier === shownTeamId}
-                      onClick={() => onTeamClick(team)}
-                    >
+                    <div key={team.identifier} className={styles.teamRow} title={team.name}>
                       <span className={styles.teamIcon}>
                         <BsPeopleFill />
                       </span>
@@ -330,7 +317,7 @@ const LeftPanel = ({
                       <span className={styles.teamCount}>
                         {t('campaignPlanning.teamMembersCount', { count: team.members?.length ?? 0 })}
                       </span>
-                    </button>
+                    </div>
                   ))
                 ) : (
                   <div className={styles.empty}>{t('campaignPlanning.noTeams')}</div>

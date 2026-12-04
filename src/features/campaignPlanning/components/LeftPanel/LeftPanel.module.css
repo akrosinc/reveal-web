@@ -321,32 +321,12 @@
 }
 
 .teamRow {
-  composes: buttonReset from '../../styles/deck.module.css';
   display: flex;
   align-items: center;
   gap: 7px;
-  width: calc(100% + 4px);
-  margin-left: -4px;
-  padding: 3px 5px 3px 4px;
-  border-radius: 6px;
+  padding: 3px 5px 3px 0;
   font-size: 12px;
   color: var(--ink);
-  text-align: left;
-}
-
-.teamRow:hover {
-  background: var(--hover-soft);
-}
-
-.teamSelected,
-.teamSelected:hover {
-  background: var(--teal-tint);
-  font-weight: 700;
-}
-
-.teamRow:focus-visible {
-  outline: 2px solid var(--teal);
-  outline-offset: 1px;
 }
 
 .teamIcon {

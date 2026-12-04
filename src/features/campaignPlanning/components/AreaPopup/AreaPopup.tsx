@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { BsGeoAltFill, BsX } from 'react-icons/bs';
 import { CAMPAIGN_PLANNING_ASSIGN_TO_TEAM } from '../../../../constants';
 import { useAuthorization } from '../../../../hooks/useAuthorization';
-import { LocationFeature, LocationTeam, SimulationDataset, Team } from '../../providers/types';
+import { LocationFeature, LocationTeam, SimulationDataset } from '../../providers/types';
 import { getDatasetColor } from '../../utils/datasets';
 import { getPopulationTotal } from '../../utils/population';
 import styles from './AreaPopup.module.css';
@@ -13,9 +13,10 @@ interface Props {
   assignedTeams: LocationTeam[];
   datasets: SimulationDataset[];
   isAssigned: boolean;
-  teams: Team[];
+  hasTeams: boolean;
   isSavingTeam: boolean;
-  onToggleTeam: (team: Team, isAssigned: boolean) => void;
+  onAssignTeam: () => void;
+  onUnassignTeam: (teamId: string) => void;
   onClose: () => void;
 }
 
@@ -24,9 +25,10 @@ const AreaPopup = ({
   assignedTeams,
   datasets,
   isAssigned,
-  teams,
+  hasTeams,
   isSavingTeam,
-  onToggleTeam,
+  onAssignTeam,
+  onUnassignTeam,
   onClose
 }: Props) => {
   const { t } = useTranslation();
@@ -80,12 +82,19 @@ const AreaPopup = ({
       })}
 
       <PopupTeams
-        teams={teams}
         assignedTeams={assignedTeams}
-        canAssign={isAssigned && canAssignTeam}
+        canUnassign={isAssigned && canAssignTeam}
         isSaving={isSavingTeam}
-        onToggleTeam={onToggleTeam}
+        onUnassign={onUnassignTeam}
       />
+
+      <div className={styles.actions}>
+        {isAssigned && hasTeams && canAssignTeam && (
+          <button type="button" id="campaign-planning-assign-team" className={styles.primary} onClick={onAssignTeam}>
+            {t('campaignPlanning.assignToTeam')}
+          </button>
+        )}
+      </div>
     </div>
   );
 };
