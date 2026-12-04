@@ -2,21 +2,33 @@ import { useTranslation } from 'react-i18next';
 import { BsGeoAltFill, BsX } from 'react-icons/bs';
 import { CAMPAIGN_PLANNING_ASSIGN_TO_TEAM } from '../../../../constants';
 import { useAuthorization } from '../../../../hooks/useAuthorization';
-import { LocationFeature, SimulationDataset } from '../../providers/types';
+import { LocationFeature, LocationTeam, SimulationDataset, Team } from '../../providers/types';
 import { getDatasetColor } from '../../utils/datasets';
 import { getPopulationTotal } from '../../utils/population';
 import styles from './AreaPopup.module.css';
+import PopupTeams from './PopupTeams';
 
 interface Props {
   location: LocationFeature;
+  assignedTeams: LocationTeam[];
   datasets: SimulationDataset[];
   isAssigned: boolean;
-  hasTeams: boolean;
-  onAssignTeam: () => void;
+  teams: Team[];
+  isSavingTeam: boolean;
+  onToggleTeam: (team: Team, isAssigned: boolean) => void;
   onClose: () => void;
 }
 
-const AreaPopup = ({ location, datasets, isAssigned, hasTeams, onAssignTeam, onClose }: Props) => {
+const AreaPopup = ({
+  location,
+  assignedTeams,
+  datasets,
+  isAssigned,
+  teams,
+  isSavingTeam,
+  onToggleTeam,
+  onClose
+}: Props) => {
   const { t } = useTranslation();
   const canAssignTeam = useAuthorization([CAMPAIGN_PLANNING_ASSIGN_TO_TEAM]);
   const { name, geographicLevel, childrenNumber, metadata, population } = location.properties;
@@ -67,13 +79,13 @@ const AreaPopup = ({ location, datasets, isAssigned, hasTeams, onAssignTeam, onC
         );
       })}
 
-      <div className={styles.actions}>
-        {isAssigned && hasTeams && canAssignTeam && (
-          <button type="button" id="campaign-planning-assign-team" className={styles.primary} onClick={onAssignTeam}>
-            {t('campaignPlanning.assignTeam')}
-          </button>
-        )}
-      </div>
+      <PopupTeams
+        teams={teams}
+        assignedTeams={assignedTeams}
+        canAssign={isAssigned && canAssignTeam}
+        isSaving={isSavingTeam}
+        onToggleTeam={onToggleTeam}
+      />
     </div>
   );
 };

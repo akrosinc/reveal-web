@@ -319,3 +319,59 @@
   composes: item;
   color: var(--sub-ink);
 }
+
+.teamRow {
+  composes: buttonReset from '../../styles/deck.module.css';
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: calc(100% + 4px);
+  margin-left: -4px;
+  padding: 3px 5px 3px 4px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--ink);
+  text-align: left;
+}
+
+.teamRow:hover {
+  background: var(--hover-soft);
+}
+
+.teamSelected,
+.teamSelected:hover {
+  background: var(--teal-tint);
+  font-weight: 700;
+}
+
+.teamRow:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 1px;
+}
+
+.teamIcon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--teal-tint);
+  font-size: 10px;
+  color: var(--teal);
+}
+
+.teamName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.teamCount {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--sub-ink);
+  font-variant-numeric: tabular-nums;
+}

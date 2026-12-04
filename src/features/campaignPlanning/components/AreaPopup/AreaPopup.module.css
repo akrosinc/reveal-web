@@ -110,44 +110,45 @@
   white-space: nowrap;
 }
 
-.actions {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 10px;
-}
-
-.actions:empty {
-  display: none;
-}
-
-.primary {
-  padding: 7px 0;
+.assignButton,
+.unassignButton {
+  flex-shrink: 0;
+  padding: 3px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   font: inherit;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   color: #fff;
   cursor: pointer;
   transition: background-color 0.15s;
 }
 
-.primary {
+.assignButton {
   background: var(--teal);
 }
 
-.primary:hover {
+.assignButton:hover {
   background: var(--teal-hover);
 }
 
-.primary:disabled {
+.unassignButton {
+  background: var(--danger);
+}
+
+.unassignButton:hover {
+  background: #d93d42;
+}
+
+.assignButton:disabled,
+.unassignButton:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
 .close:focus-visible,
-.primary:focus-visible {
+.assignButton:focus-visible,
+.unassignButton:focus-visible {
   outline: 2px solid var(--teal);
   outline-offset: 2px;
 }

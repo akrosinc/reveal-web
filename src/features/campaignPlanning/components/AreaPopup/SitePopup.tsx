@@ -2,18 +2,21 @@ import { useTranslation } from 'react-i18next';
 import { BsGeoAltFill, BsPentagonFill, BsX } from 'react-icons/bs';
 import { CAMPAIGN_PLANNING_ASSIGN_TO_TEAM } from '../../../../constants';
 import { useAuthorization } from '../../../../hooks/useAuthorization';
-import { Site } from '../../providers/types';
+import { LocationTeam, Site, Team } from '../../providers/types';
 import { getSiteTypeName } from '../../utils/sites';
 import styles from './AreaPopup.module.css';
+import PopupTeams from './PopupTeams';
 
 interface Props {
   site: Site;
-  hasTeams: boolean;
-  onAssignTeam: () => void;
+  assignedTeams: LocationTeam[];
+  teams: Team[];
+  isSavingTeam: boolean;
+  onToggleTeam: (team: Team, isAssigned: boolean) => void;
   onClose: () => void;
 }
 
-const SitePopup = ({ site, hasTeams, onAssignTeam, onClose }: Props) => {
+const SitePopup = ({ site, assignedTeams, teams, isSavingTeam, onToggleTeam, onClose }: Props) => {
   const { t } = useTranslation();
   const canAssignTeam = useAuthorization([CAMPAIGN_PLANNING_ASSIGN_TO_TEAM]);
   const Icon = site.geometry === 'polygon' ? BsPentagonFill : BsGeoAltFill;
@@ -37,18 +40,13 @@ const SitePopup = ({ site, hasTeams, onAssignTeam, onClose }: Props) => {
         </button>
       </div>
 
-      <div className={styles.actions}>
-        {hasTeams && canAssignTeam && (
-          <button
-            type="button"
-            id="campaign-planning-site-assign-team"
-            className={styles.primary}
-            onClick={onAssignTeam}
-          >
-            {t('campaignPlanning.assignTeam')}
-          </button>
-        )}
-      </div>
+      <PopupTeams
+        teams={teams}
+        assignedTeams={assignedTeams}
+        canAssign={canAssignTeam}
+        isSaving={isSavingTeam}
+        onToggleTeam={onToggleTeam}
+      />
     </div>
   );
 };

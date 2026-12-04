@@ -60,6 +60,12 @@ export interface LocationFeature {
     population?: { sum?: number } | string;
   };
   ancestry: string[];
+  teams?: LocationTeam[];
+}
+
+export interface LocationTeam {
+  identifier: string;
+  name: string;
 }
 
 // One dataset = one tag (e.g. "asthma-min"), so it gives one value per location

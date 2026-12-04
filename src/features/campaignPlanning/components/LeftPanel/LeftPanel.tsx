@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from 'react';
 import { Dropdown } from 'react-bootstrap';
 import { useTranslation } from 'react-i18next';
-import { BsCheckLg, BsChevronDown, BsChevronLeft, BsEye, BsEyeSlash, BsPlusCircle } from 'react-icons/bs';
+import { BsCheckLg, BsChevronDown, BsChevronLeft, BsEye, BsEyeSlash, BsPeopleFill, BsPlusCircle } from 'react-icons/bs';
 import AuthorizedElement from '../../../../components/AuthorizedElement';
 import {
   CAMPAIGN_PLANNING_ADD_DATASET,
@@ -57,6 +57,8 @@ interface Props {
   ) => Promise<void>;
   onRasterDatasetDelete: (raster: RasterDataset) => Promise<void>;
   teams: Team[];
+  shownTeamId?: string;
+  onTeamClick: (team: Team) => void;
   isHierarchyLoading: boolean;
   isDatasetsLoading: boolean;
   isTeamsLoading: boolean;
@@ -91,6 +93,8 @@ const LeftPanel = ({
   onRasterDatasetSave,
   onRasterDatasetDelete,
   teams,
+  shownTeamId,
+  onTeamClick,
   isHierarchyLoading,
   isDatasetsLoading,
   isTeamsLoading,
@@ -309,9 +313,24 @@ const LeftPanel = ({
                   <Skeleton widths={['72%']} />
                 ) : teams.length ? (
                   teams.map(team => (
-                    <div key={team.identifier} className={styles.item}>
-                      {t('campaignPlanning.teamMembers', { name: team.name, count: team.members?.length ?? 0 })}
-                    </div>
+                    <button
+                      key={team.identifier}
+                      type="button"
+                      className={
+                        team.identifier === shownTeamId ? `${styles.teamRow} ${styles.teamSelected}` : styles.teamRow
+                      }
+                      title={t('campaignPlanning.showTeamPlaces', { name: team.name })}
+                      aria-pressed={team.identifier === shownTeamId}
+                      onClick={() => onTeamClick(team)}
+                    >
+                      <span className={styles.teamIcon}>
+                        <BsPeopleFill />
+                      </span>
+                      <span className={styles.teamName}>{team.name}</span>
+                      <span className={styles.teamCount}>
+                        {t('campaignPlanning.teamMembersCount', { count: team.members?.length ?? 0 })}
+                      </span>
+                    </button>
                   ))
                 ) : (
                   <div className={styles.empty}>{t('campaignPlanning.noTeams')}</div>

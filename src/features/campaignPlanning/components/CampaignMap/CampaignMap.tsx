@@ -30,6 +30,8 @@ const TARGET_AREAS_SOURCE = 'campaign-target-areas';
 const RASTER_PREFIX = 'campaign-raster-';
 const SITES_SOURCE = 'campaign-sites';
 const SITE_HIT_LAYERS = [`${SITES_SOURCE}-point`, `${SITES_SOURCE}-fill`];
+const TEAM_PLACES_SOURCE = 'campaign-team-places';
+const TEAM_PLACE_HIT_LAYERS = [`${TEAM_PLACES_SOURCE}-point`, `${TEAM_PLACES_SOURCE}-fill`];
 
 interface Props {
   mapStyle: string;
@@ -45,9 +47,11 @@ interface Props {
   hiddenRasterIds: string[];
   sites: Site[];
   selectedSiteId?: string;
+  teamPlaces: LocationFeature[];
   onLoad: (map: Map) => void;
   onAreaClick: (locationId: string, lngLat: [number, number]) => void;
   onSiteClick: (siteId: string, lngLat: [number, number]) => void;
+  onTeamPlaceClick: (placeId: string) => void;
   popup?: { lngLat: [number, number]; content: ReactNode };
   onPopupClose: () => void;
 }
@@ -207,6 +211,36 @@ const setTargetAreasLayer = (map: Map, data: GeoJSON.FeatureCollection, isVisibl
   map.setLayoutProperty(`${TARGET_AREAS_SOURCE}-fill`, 'visibility', isVisible ? 'visible' : 'none');
 };
 
+const setTeamPlacesLayers = (map: Map, data: GeoJSON.FeatureCollection) => {
+  const source = map.getSource(TEAM_PLACES_SOURCE) as GeoJSONSource | undefined;
+  if (source) {
+    source.setData(data);
+    return;
+  }
+  map.addSource(TEAM_PLACES_SOURCE, { type: 'geojson', data });
+  map.addLayer({
+    id: `${TEAM_PLACES_SOURCE}-fill`,
+    type: 'fill',
+    source: TEAM_PLACES_SOURCE,
+    filter: ['!=', ['geometry-type'], 'Point'],
+    paint: { 'fill-color': SITE_COLOR, 'fill-opacity': 0 }
+  });
+  map.addLayer({
+    id: `${TEAM_PLACES_SOURCE}-line`,
+    type: 'line',
+    source: TEAM_PLACES_SOURCE,
+    filter: ['!=', ['geometry-type'], 'Point'],
+    paint: { 'line-color': SITE_COLOR, 'line-width': 3 }
+  });
+  map.addLayer({
+    id: `${TEAM_PLACES_SOURCE}-point`,
+    type: 'circle',
+    source: TEAM_PLACES_SOURCE,
+    filter: ['==', ['geometry-type'], 'Point'],
+    paint: { 'circle-radius': 7, 'circle-color': SITE_COLOR, 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 }
+  });
+};
+
 // Each dataset value is copied to a flat property (dataset id → value) so map expressions can read it
 const toFeatureCollection = (locations: LocationFeature[]): GeoJSON.FeatureCollection => ({
   type: 'FeatureCollection',
@@ -336,9 +370,11 @@ const CampaignMap = ({
   hiddenRasterIds,
   sites,
   selectedSiteId,
+  teamPlaces,
   onLoad,
   onAreaClick,
   onSiteClick,
+  onTeamPlaceClick,
   popup,
   onPopupClose
 }: Props) => {
@@ -356,14 +392,17 @@ const CampaignMap = ({
   const hiddenRasterIdsRef = useRef(hiddenRasterIds);
   const sitesData = useRef<GeoJSON.FeatureCollection>(toSitesCollection(sites, selectedSiteId));
   const selectedSiteIdRef = useRef(selectedSiteId);
+  const teamPlacesData = useRef<GeoJSON.FeatureCollection>({ type: 'FeatureCollection', features: [] });
   const onLoadRef = useRef(onLoad);
   const onAreaClickRef = useRef(onAreaClick);
   const onSiteClickRef = useRef(onSiteClick);
+  const onTeamPlaceClickRef = useRef(onTeamPlaceClick);
   const onPopupCloseRef = useRef(onPopupClose);
   const popupContainer = useRef(document.createElement('div'));
   const mapPopup = useRef<Popup>();
   onAreaClickRef.current = onAreaClick;
   onSiteClickRef.current = onSiteClick;
+  onTeamPlaceClickRef.current = onTeamPlaceClick;
   onPopupCloseRef.current = onPopupClose;
 
   useEffect(() => {
@@ -387,6 +426,7 @@ const CampaignMap = ({
       setTargetAreasLayer(map.current, targetAreasData.current, showAssignedRef.current);
       setRasterLayers(map.current, rasterDatasetsRef.current, hiddenRasterIdsRef.current);
       setSitesLayers(map.current, sitesData.current);
+      setTeamPlacesLayers(map.current, teamPlacesData.current);
     });
     onLoadRef.current(map.current);
     const hitLayer = `${LOCATIONS_SOURCE}-hit`;
@@ -403,11 +443,16 @@ const CampaignMap = ({
         onSiteClickRef.current(siteId, lngLat);
         return;
       }
+      const placeId = getFeatureId(event.point, TEAM_PLACE_HIT_LAYERS);
+      if (placeId) {
+        onTeamPlaceClickRef.current(placeId);
+        return;
+      }
       const areaId = getFeatureId(event.point, [hitLayer]);
       if (areaId) onAreaClickRef.current(areaId, lngLat);
       else onPopupCloseRef.current();
     });
-    [hitLayer, ...SITE_HIT_LAYERS].forEach(layerId => {
+    [hitLayer, ...SITE_HIT_LAYERS, ...TEAM_PLACE_HIT_LAYERS].forEach(layerId => {
       map.current?.on('mouseenter', layerId, () => {
         if (map.current) map.current.getCanvas().style.cursor = 'pointer';
       });
@@ -525,6 +570,20 @@ const CampaignMap = ({
   useEffect(() => {
     if (map.current) fitToSite(map.current, sitesData.current, selectedSiteId);
   }, [selectedSiteId]);
+
+  useEffect(() => {
+    teamPlacesData.current = {
+      type: 'FeatureCollection',
+      features: teamPlaces
+        .filter(place => place.geometry)
+        .map(place => ({ type: 'Feature', geometry: place.geometry, properties: { identifier: place.identifier } }))
+    };
+    const current = map.current;
+    if (!current?.isStyleLoaded()) return;
+    setTeamPlacesLayers(current, teamPlacesData.current);
+    if (teamPlacesData.current.features.length)
+      current.fitBounds(getBounds(teamPlacesData.current), { padding: 80, maxZoom: 14 });
+  }, [teamPlaces]);
 
   const popupLngLat = popup?.lngLat;
   useEffect(() => {

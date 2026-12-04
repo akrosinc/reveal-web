@@ -1,3 +1,4 @@
+import { AllGeoJSON, pointOnFeature } from '@turf/turf';
 import { Map } from 'mapbox-gl';
 import { CSSProperties, useCallback, useEffect, useMemo, useState } from 'react';
 import { Spinner } from 'react-bootstrap';
@@ -7,6 +8,7 @@ import { CAMPAIGN_PLANNING_INSTANCE_SELECTION } from '../../../../constants';
 import { useAuthorization } from '../../../../hooks/useAuthorization';
 import { useAppSelector } from '../../../../store/hooks';
 import {
+  assignLocationsToTeam,
   createCustomLocation,
   deleteCustomLocation,
   deleteSimulationDataset,
@@ -14,8 +16,10 @@ import {
   getInstanceHierarchy,
   getInstances,
   getInstanceTeams,
+  getLocation,
   getLocationData,
   getPlanSimulation,
+  getTeamLocations,
   updateCustomLocation,
   updateSimulationDataset
 } from '../../api';
@@ -24,6 +28,7 @@ import {
   HierarchyNode,
   InstanceListItem,
   LocationFeature,
+  LocationTeam,
   PlanSimulation,
   RasterDataset,
   SimulationDataset,
@@ -54,7 +59,6 @@ import MapLegend from '../MapLegend';
 import MapTools from '../MapTools';
 import RightPanel from '../RightPanel';
 import SiteWizard from '../SiteWizard';
-import TeamAssignDialog from '../TeamAssignDialog';
 import TopBar from '../TopBar';
 import styles from './CampaignPlanning.module.css';
 
@@ -345,7 +349,11 @@ const CampaignPlanning = () => {
   useEffect(() => setSiteWizard(undefined), [selectedId]);
   const [openArea, setOpenArea] = useState<{ id: string; lngLat: [number, number] }>();
   const [openSite, setOpenSite] = useState<{ areaId: string; id: string; lngLat: [number, number] }>();
-  const [teamDialog, setTeamDialog] = useState<{ locationId: string; subtitle: string }>();
+  const [isSavingTeam, setIsSavingTeam] = useState(false);
+  const [shownTeamId, setShownTeamId] = useState<string>();
+  const [teamPlaces, setTeamPlaces] = useState<LocationFeature[]>([]);
+  const [pendingPlace, setPendingPlace] = useState<LocationFeature>();
+  const [locationTeams, setLocationTeams] = useState<Record<string, LocationTeam[]>>({});
   const openLocation = useMemo(
     () => (openArea ? mapLocations.find(location => location.identifier === openArea.id) : undefined),
     [openArea, mapLocations]
@@ -387,7 +395,6 @@ const CampaignPlanning = () => {
 
   useEffect(() => {
     setOpenArea(undefined);
-    setTeamDialog(undefined);
   }, [selectedNode]);
 
   useEffect(() => {
@@ -402,6 +409,83 @@ const CampaignPlanning = () => {
       .then(res => setSimulation(current => current && { ...current, targetAreas: res.targetAreas }))
       .catch(err => toast.error(err));
   }, [planId]);
+
+  const toggleTeam = useCallback(
+    (locationId: string, team: Team, isAssigned: boolean) => {
+      if (!planId) return;
+      setIsSavingTeam(true);
+      getTeamLocations(team.identifier, planId)
+        .then(teamLocations => {
+          const others = teamLocations.filter(id => id !== locationId);
+          return assignLocationsToTeam(team.identifier, isAssigned ? others : [...others, locationId], planId);
+        })
+        .then(() => {
+          setLocationTeams(current => {
+            const others = (current[locationId] ?? []).filter(item => item.identifier !== team.identifier);
+            return { ...current, [locationId]: isAssigned ? others : [...others, team] };
+          });
+          reloadTargetAreas();
+        })
+        .catch(err => toast.error(err))
+        .finally(() => setIsSavingTeam(false));
+    },
+    [planId, reloadTargetAreas]
+  );
+
+  const toggleShownTeam = useCallback(
+    (team: Team) => setShownTeamId(current => (current === team.identifier ? undefined : team.identifier)),
+    []
+  );
+
+  useEffect(() => setShownTeamId(undefined), [teams]);
+
+  useEffect(() => {
+    setTeamPlaces([]);
+    setPendingPlace(undefined);
+    if (!shownTeamId || !planId) return;
+    let isCurrent = true;
+    getTeamLocations(shownTeamId, planId)
+      .then(ids => {
+        if (isCurrent && !ids.length) toast.info(t('campaignPlanning.teamHasNoPlaces'));
+        return Promise.all(ids.map(getLocation));
+      })
+      .then(places => {
+        if (!isCurrent) return;
+        setTeamPlaces(places);
+        setPendingPlace(places[0]);
+      })
+      .catch(err => isCurrent && toast.error(err));
+    return () => {
+      isCurrent = false;
+    };
+  }, [shownTeamId, planId, t]);
+
+  const openTeamPlace = useCallback(
+    (placeId: string) => setPendingPlace(teamPlaces.find(place => place.identifier === placeId)),
+    [teamPlaces]
+  );
+
+  useEffect(() => {
+    if (!pendingPlace || siteWizard) return;
+    const { identifier, properties } = pendingPlace;
+    const isSite = !!properties.locationSubtype;
+    const areaPath = findPath(hierarchy, identifier);
+    const parentId = isSite ? properties.parentIdentifier : areaPath[areaPath.length - 2]?.identifier;
+    const parent = parentId ? findPath(hierarchy, parentId).pop() : undefined;
+    if (!parent) {
+      setPendingPlace(undefined);
+      return;
+    }
+    if (parent.identifier !== selectedId) {
+      setSelectedNode(parent);
+      return;
+    }
+    if (!isSite && !mapLocations.some(location => location.identifier === identifier)) return;
+    const lngLat = pointOnFeature(pendingPlace.geometry as AllGeoJSON).geometry.coordinates as [number, number];
+    setOpenArea(isSite ? undefined : { id: identifier, lngLat });
+    setOpenSite(isSite ? { areaId: parent.identifier, id: identifier, lngLat } : undefined);
+    setPendingPlace(undefined);
+  }, [pendingPlace, siteWizard, hierarchy, selectedId, mapLocations]);
 
   // Lowest/highest value of each dataset among the areas on the map: the dataset filter's slider limits
   const valueBounds = useMemo(() => getValueBounds(mapLocations), [mapLocations]);
@@ -539,7 +623,11 @@ const CampaignPlanning = () => {
       campaignManagementFeatures: true,
       userTagNames: AREA_TAGS
     })
-      .then(res => isCurrent && setLocations(removeSiteLocations(res)))
+      .then(res => {
+        if (!isCurrent) return;
+        setLocationTeams(Object.fromEntries(res.map(location => [location.identifier, location.teams ?? []])));
+        setLocations(removeSiteLocations(res));
+      })
       .catch(err => isCurrent && toast.error(err))
       .finally(() => isCurrent && setIsLoading('locations', false));
     return () => {
@@ -574,6 +662,8 @@ const CampaignPlanning = () => {
         hiddenRasterIds={hiddenRasterIds}
         sites={mapSites}
         selectedSiteId={selectedSite?.identifier}
+        teamPlaces={teamPlaces}
+        onTeamPlaceClick={openTeamPlace}
         onLoad={setMap}
         onAreaClick={openAreaPopup}
         onSiteClick={openSitePopup}
@@ -585,15 +675,12 @@ const CampaignPlanning = () => {
                 content: (
                   <AreaPopup
                     location={openLocation}
+                    assignedTeams={locationTeams[openLocation.identifier] ?? []}
                     datasets={datasets}
                     isAssigned={!!openLocation.properties.assigned}
-                    hasTeams={!!teams.length}
-                    onAssignTeam={() =>
-                      setTeamDialog({
-                        locationId: openLocation.identifier,
-                        subtitle: t('campaignPlanning.catchment', { name: openLocation.properties.name })
-                      })
-                    }
+                    teams={teams}
+                    isSavingTeam={isSavingTeam}
+                    onToggleTeam={(team, isAssigned) => toggleTeam(openLocation.identifier, team, isAssigned)}
                     onClose={closePopup}
                   />
                 )
@@ -604,10 +691,10 @@ const CampaignPlanning = () => {
                 content: (
                   <SitePopup
                     site={selectedSite}
-                    hasTeams={!!teams.length}
-                    onAssignTeam={() =>
-                      setTeamDialog({ locationId: selectedSite.identifier, subtitle: selectedSite.name })
-                    }
+                    assignedTeams={locationTeams[selectedSite.identifier] ?? []}
+                    teams={teams}
+                    isSavingTeam={isSavingTeam}
+                    onToggleTeam={(team, isAssigned) => toggleTeam(selectedSite.identifier, team, isAssigned)}
                     onClose={closePopup}
                   />
                 )
@@ -647,6 +734,8 @@ const CampaignPlanning = () => {
           onRasterDatasetSave={saveRasterDataset}
           onRasterDatasetDelete={deleteRasterDataset}
           teams={teams}
+          shownTeamId={shownTeamId}
+          onTeamClick={toggleShownTeam}
           isHierarchyLoading={loading.hierarchy}
           isDatasetsLoading={loading.simulation}
           isTeamsLoading={loading.teams}
@@ -713,16 +802,6 @@ const CampaignPlanning = () => {
           datasets={datasets}
           onClose={closeAddDataset}
           onAdded={addDataset}
-        />
-      )}
-      {teamDialog && planId && (
-        <TeamAssignDialog
-          planId={planId}
-          locationId={teamDialog.locationId}
-          subtitle={teamDialog.subtitle}
-          teams={teams}
-          onDone={reloadTargetAreas}
-          onClose={() => setTeamDialog(undefined)}
         />
       )}
       {isAddRasterOpen && simulationId && (
