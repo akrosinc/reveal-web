@@ -182,7 +182,7 @@ export const isPolygonInside = (ring: Position[], geometry: GeoJSON.Geometry) =>
 export const getSiteSubtype = (typeId: string, subtype?: LocationSubtype): LocationSubtype =>
   subtype ?? SITE_TYPES.find(type => type.id === typeId)?.subtype ?? 'OUTREACH';
 
-export const toCustomLocationRequest = (site: Site, parentLocationId: string): CustomLocationRequest => ({
+export const toCustomLocationRequest = (site: Site,selectedPlanIdentifier:string, parentLocationId: string): CustomLocationRequest => ({
   parentLocationIdentifier: parentLocationId,
   locationSubtype: getSiteSubtype(site.typeId, site.subtype),
   name: site.name,
@@ -190,6 +190,7 @@ export const toCustomLocationRequest = (site: Site, parentLocationId: string): C
   pointGeographicLevelName: SITE_POINT_LEVEL,
   locationBoundary: site.boundary,
   points: site.locations,
+  planIdentifier:selectedPlanIdentifier,
   ...(!site.identifier && { tagName: getSiteAddedTag(getSiteSubtype(site.typeId)) })
 });
 

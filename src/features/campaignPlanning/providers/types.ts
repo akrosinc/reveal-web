@@ -171,6 +171,7 @@ export interface CustomLocationRequest {
   locationBoundary?: GeoJSON.Polygon;
   points: GeoJSON.Point[];
   tagName?: string;
+  planIdentifier: string;
 }
 
 export interface CustomLocation {

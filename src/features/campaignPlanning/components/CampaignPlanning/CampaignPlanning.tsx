@@ -284,7 +284,7 @@ const CampaignPlanning = () => {
     (site: Site) => {
       if (!selectedId) return Promise.resolve();
       const isExisting = !!site.identifier;
-      const request = toCustomLocationRequest(site, selectedId);
+      const request = toCustomLocationRequest(site, planId, selectedId);
       return (
         isExisting
           ? updateCustomLocation(site.identifier, request, instanceId)
