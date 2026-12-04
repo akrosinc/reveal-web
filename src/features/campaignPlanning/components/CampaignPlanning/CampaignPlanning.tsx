@@ -536,7 +536,7 @@ const CampaignPlanning = () => {
       ...JSON.parse(datasetIdsKey),
       includeGeometry: true,
       parentLocationId: selectedNode.identifier,
-      campaignManagementFeatures: false,
+      campaignManagementFeatures: true,
       userTagNames: AREA_TAGS
     })
       .then(res => isCurrent && setLocations(removeSiteLocations(res)))
