@@ -572,7 +572,8 @@ const CampaignPlanning = () => {
       ...JSON.parse(datasetIdsKey),
       includeGeometry: true,
       parentLocationId: selectedNode.identifier,
-      campaignManagementFeatures: true,
+      campaignManagementFeatures: true, includeTeamsInformation:true,
+        includeLocationMetadata:true,
       userTagNames: AREA_TAGS
     })
       .then(res => {
