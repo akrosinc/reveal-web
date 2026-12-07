@@ -589,10 +589,14 @@ const CampaignPlanning = () => {
     };
   }, [selectedNode, simulationId, datasetIdsKey, setIsLoading]);
 
-  const areaTagValues = useMemo(() => {
-    const area = locations.find(location => location.identifier === selectedNode?.identifier);
-    return area ? getTagValues(area.properties.metadata) : undefined;
-  }, [locations, selectedNode]);
+  const selectedArea = useMemo(
+    () => locations.find(location => location.identifier === selectedNode?.identifier),
+    [locations, selectedNode]
+  );
+  const areaTagValues = useMemo(
+    () => (selectedArea ? getTagValues(selectedArea.properties.metadata) : undefined),
+    [selectedArea]
+  );
 
   // Stable handlers, so the memoised panels don't re-render when unrelated state changes
   const openAddDataset = useCallback(() => setIsAddDatasetOpen(true), []);
@@ -712,6 +716,7 @@ const CampaignPlanning = () => {
             node={selectedNode}
             instanceId={instanceId}
             areaTagValues={areaTagValues}
+            areaPopulation={selectedArea?.properties.population}
             isCollapsed={isDetailsCollapsed}
             onCollapsedChange={setIsDetailsCollapsed}
             sites={areaSites}

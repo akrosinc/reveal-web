@@ -17,12 +17,3 @@ export const TRANSPORT_COST = {
   totalActivities: '7',
   totalMonthlyCost: '$148.20'
 };
-
-export const AGE_SEX_BANDS = [
-  { label: '0–1', count: '165' },
-  { label: '1–2', count: '158' },
-  { label: '3–5', count: '412' },
-  { label: 'Female 9', count: '61' },
-  { label: 'Female 15–49', count: '1,340' },
-  { label: 'Male 15–49', count: '1,298' }
-];

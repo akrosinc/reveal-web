@@ -7,12 +7,12 @@ import {
   getSiteAddedTag,
   getSiteTargetTag,
   SITE_TYPES,
-  TAG_MOH_POPULATION,
   TAG_SCHOOLS,
   TAG_USER_POPULATION,
   TAG_ZONES
 } from '../../constants';
 import { HierarchyNode, LocationFeature, SimulationDataset } from '../../providers/types';
+import { getPopulationTotal } from '../../utils/population';
 import { getDatasetValues, getTagValues } from '../../utils/tableValues';
 import styles from './BottomTable.module.css';
 
@@ -35,6 +35,7 @@ const formatValue = (value?: number) =>
     ? '—'
     : value.toLocaleString(undefined, { maximumFractionDigits: Math.abs(value) >= 100 ? 0 : 2 });
 
+const POPULATION_COLUMN = 'population';
 const SITES_COLUMN = 'sites';
 
 // Children of the selected area (spec 4.3). One column per attached dataset with its value from location-data;
@@ -46,13 +47,16 @@ const BottomTable = ({ rows, locations, datasets, isLoading, isOpen, isNarrow, o
     () => new Map(locations.map(location => [location.identifier, getDatasetValues(location.properties.metadata)])),
     [locations]
   );
+  const populationByLocation = useMemo(
+    () => new Map(locations.map(location => [location.identifier, getPopulationTotal(location.properties.population)])),
+    [locations]
+  );
   const tagValuesByLocation = useMemo(
     () => new Map(locations.map(location => [location.identifier, getTagValues(location.properties.metadata)])),
     [locations]
   );
   const tagColumns = useMemo(
     () => [
-      { id: TAG_MOH_POPULATION, name: t('campaignPlanning.mohPopulation') },
       { id: TAG_USER_POPULATION, name: t('campaignPlanning.userPopulation') },
       { id: TAG_ZONES, name: t('campaignPlanning.zones') },
       { id: TAG_SCHOOLS, name: t('campaignPlanning.schools') },
@@ -70,6 +74,7 @@ const BottomTable = ({ rows, locations, datasets, isLoading, isOpen, isNarrow, o
   const [hiddenColumns, setHiddenColumns] = useState<string[]>([]);
   const columns = useMemo(
     () => [
+      { id: POPULATION_COLUMN, name: t('campaignPlanning.mohPopulation') },
       ...datasets.map(dataset => ({ id: dataset.identifier, name: dataset.name })),
       ...tagColumns,
       { id: SITES_COLUMN, name: t('campaignPlanning.columnSites') }
@@ -84,6 +89,7 @@ const BottomTable = ({ rows, locations, datasets, isLoading, isOpen, isNarrow, o
     () => tagColumns.filter(column => !hiddenColumns.includes(column.id)),
     [tagColumns, hiddenColumns]
   );
+  const showPopulation = !hiddenColumns.includes(POPULATION_COLUMN);
   const showSites = !hiddenColumns.includes(SITES_COLUMN);
 
   const toggleColumn = useCallback((id: string) => {
@@ -165,6 +171,7 @@ const BottomTable = ({ rows, locations, datasets, isLoading, isOpen, isNarrow, o
           <thead>
             <tr>
               <th>{t('campaignPlanning.columnName')}</th>
+              {showPopulation && <th>{t('campaignPlanning.mohPopulation')}</th>}
               {visibleDatasets.map(dataset => (
                 <th key={dataset.identifier}>{dataset.name}</th>
               ))}
@@ -178,6 +185,15 @@ const BottomTable = ({ rows, locations, datasets, isLoading, isOpen, isNarrow, o
             {rows.map(row => (
               <tr key={row.identifier} onClick={() => onSelect(row)}>
                 <td>{row.properties.name}</td>
+                {showPopulation && (
+                  <td>
+                    {isLoading ? (
+                      <span className={styles.cellLoading} />
+                    ) : (
+                      formatValue(populationByLocation.get(row.identifier))
+                    )}
+                  </td>
+                )}
                 {visibleDatasets.map(dataset => (
                   <td key={dataset.identifier}>
                     {isLoading ? (

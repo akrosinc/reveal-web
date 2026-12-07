@@ -5,13 +5,13 @@ import {
   getSiteTargetTag,
   SITE_GEOGRAPHIC_LEVEL,
   SITE_TYPES,
-  TAG_MOH_POPULATION,
   TAG_SCHOOLS,
   TAG_USER_POPULATION,
   TAG_ZONES
 } from '../../constants';
 import { useTagCounts } from '../../hooks/useTagCounts';
-import { HierarchyNode, Site, SiteGeometry, TagValues } from '../../providers/types';
+import { HierarchyNode, LocationFeature, Site, SiteGeometry, TagValues } from '../../providers/types';
+import { getPopulationTotal } from '../../utils/population';
 import { getAddableTypeIds, getSiteGroups } from '../../utils/sites';
 import { formatTagValue, toSitesAdded, toSiteTargets } from '../../utils/tagCounts';
 import ActivityTab from './ActivityTab';
@@ -20,6 +20,7 @@ import Field from './Field';
 import PopulationModal from './PopulationModal';
 import SiteGroupModal from './SiteGroupModal';
 import SitesTab from './SitesTab';
+import UserPopulationField from './UserPopulationField';
 import ZonesSchoolsModal, { ZonesSchoolsCounts } from './ZonesSchoolsModal';
 import styles from './RightPanel.module.css';
 
@@ -33,6 +34,7 @@ interface Props {
   node: HierarchyNode;
   instanceId?: string;
   areaTagValues?: TagValues;
+  areaPopulation?: LocationFeature['properties']['population'];
   isCollapsed: boolean;
   onCollapsedChange: (isCollapsed: boolean) => void;
   sites: Site[];
@@ -45,6 +47,7 @@ const RightPanel = ({
   node,
   instanceId,
   areaTagValues,
+  areaPopulation,
   isCollapsed,
   onCollapsedChange: setIsCollapsed,
   sites,
@@ -101,13 +104,15 @@ const RightPanel = ({
       <div className={styles.type}>{geographicLevel}</div>
       <Field
         label={t('campaignPlanning.mohPopulation')}
-        value={formatTagValue(tagValues[TAG_MOH_POPULATION])}
+        value={formatTagValue(getPopulationTotal(areaPopulation))}
         onClick={() => setIsPopulationOpen(true)}
       />
-      <Field
-        label={t('campaignPlanning.userPopulation')}
-        value={formatTagValue(tagValues[TAG_USER_POPULATION])}
+      <UserPopulationField
+        key={node.identifier}
+        value={tagValues[TAG_USER_POPULATION]}
+        canEdit={canEditCounts}
         className={isCollapsed ? styles.fieldDivider : undefined}
+        onSave={count => save([{ tag: TAG_USER_POPULATION, count }])}
       />
       {isCollapsed ? (
         <button
@@ -150,7 +155,7 @@ const RightPanel = ({
         </>
       )}
 
-      {isPopulationOpen && <PopulationModal name={name} onClose={() => setIsPopulationOpen(false)} />}
+      {isPopulationOpen && <PopulationModal population={areaPopulation} onClose={() => setIsPopulationOpen(false)} />}
       {isZonesSchoolsOpen && (
         <ZonesSchoolsModal
           name={name}

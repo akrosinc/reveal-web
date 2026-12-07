@@ -57,10 +57,24 @@ export interface LocationFeature {
     id: string;
     metadata: LocationMetadata[];
     assigned?: boolean;
-    population?: { sum?: number } | string;
+    population?: LocationPopulation | string;
   };
   ancestry: string[];
   teams?: LocationTeam[];
+}
+
+export interface LocationPopulation {
+  sum?: number;
+  male?: number;
+  female?: number;
+  Pyramids?: PopulationAgeGroup[];
+}
+
+export interface PopulationAgeGroup {
+  AgeGroup: string;
+  MalePop?: number;
+  FemalePop?: number;
+  TotalPop?: number;
 }
 
 export interface LocationTeam {

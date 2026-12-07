@@ -15,7 +15,7 @@ export interface DeckConfirm {
 
 interface Props {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   onClose: () => void;
   children: ReactNode;
   confirm?: DeckConfirm;
@@ -37,8 +37,8 @@ const DeckModal = ({ title, subtitle, onClose, children, confirm }: Props) => {
           ✕
         </button>
         <div className={styles.title}>{title}</div>
-        <div className={styles.subtitle}>{subtitle}</div>
-        {children}
+        {subtitle && <div className={styles.subtitle}>{subtitle}</div>}
+        <div className={styles.body}>{children}</div>
       </div>
       {confirm && (
         <div className={styles.confirmLayer}>

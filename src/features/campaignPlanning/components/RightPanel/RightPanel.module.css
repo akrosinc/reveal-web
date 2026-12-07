@@ -63,6 +63,11 @@
   font-size: 12.5px;
 }
 
+.editField {
+  align-items: center;
+  min-height: 34px;
+}
+
 .fieldLabel {
   color: var(--sub-ink);
 }
