@@ -5,6 +5,7 @@ import { toast } from 'react-toastify';
 import { getRecaptureLimitsByInstanceAndLocation } from '../../api';
 import {
   getSiteTargetTag,
+  SITE_BOUNDARY_LEVEL,
   SITE_GEOGRAPHIC_LEVEL,
   SITE_TYPES,
   TAG_SCHOOLS,
@@ -41,6 +42,8 @@ interface Props {
   isCollapsed: boolean;
   onCollapsedChange: (isCollapsed: boolean) => void;
   sites: Site[];
+  // The site picked in the tree; activities are captured against it
+  activeSite?: Site;
   actions: Action[];
   onAddSite: (geometry: SiteGeometry, typeIds: string[]) => void;
   onEditSite: (site: Site) => void;
@@ -55,6 +58,7 @@ const RightPanel = ({
   isCollapsed,
   onCollapsedChange: setIsCollapsed,
   sites,
+  activeSite,
   onAddSite,
   actions,
   onEditSite,
@@ -68,18 +72,26 @@ const RightPanel = ({
   const [isZonesSchoolsOpen, setIsZonesSchoolsOpen] = useState(false);
   // Activities the user has added per area, from the add-action modal
   const [activitiesByArea, setActivitiesByArea] = useState<Record<string, Action[]>>({});
-  const activities = activitiesByArea[node.identifier] ?? [];
-  const addActivity = (action: Action) =>
+  // Activities belong to a site: the subject is the site picked in the tree, never the area
+  const activitySiteId = activeSite?.identifier;
+  const activities = (activitySiteId && activitiesByArea[activitySiteId]) || [];
+  const addActivity = (action: Action) => {
+    if (!activitySiteId) return;
     setActivitiesByArea(current => {
-      const existing = current[node.identifier] ?? [];
+      const existing = current[activitySiteId] ?? [];
       if (existing.some(item => item.identifier === action.identifier)) return current;
-      return { ...current, [node.identifier]: [...existing, action] };
+      return { ...current, [activitySiteId]: [...existing, action] };
     });
+  };
+  // Picking a site in the tree opens its activities
+  useEffect(() => {
+    if (activitySiteId) setActiveTab('activity');
+  }, [activitySiteId]);
 
   // On entry, surface the activities already captured for this instance+location so they render
   // (ActivityTab only shows activities present in this list). Saved actions are resolved from the
   // instance's actions, and merged with any the user has added in this session.
-  const areaId = node.identifier;
+  const areaId = activitySiteId;
   useEffect(() => {
     if (!instanceId || !areaId || !actions.length) return;
     let isCurrent = true;
@@ -129,7 +141,7 @@ const RightPanel = ({
     // Collapsed (design state 4): only the header stays, the rail and panel body fold away
     <div className={isCollapsed ? `${styles.panel} ${styles.collapsed}` : styles.panel}>
       <div className={styles.header}>
-        <div className={styles.name}>{name}</div>
+        <div className={styles.name}>{activeSite?.name ?? name}</div>
         {!isCollapsed && (
           <button
             type="button"
@@ -143,7 +155,7 @@ const RightPanel = ({
           </button>
         )}
       </div>
-      <div className={styles.type}>{geographicLevel}</div>
+      <div className={styles.type}>{activeSite ? SITE_BOUNDARY_LEVEL : geographicLevel}</div>
       <Field
         label={t('campaignPlanning.mohPopulation')}
         value={formatTagValue(getPopulationTotal(areaPopulation))}
@@ -171,7 +183,7 @@ const RightPanel = ({
         <>
           <div className={styles.pills}>
             <div className={styles.pillGroup}>
-              {TABS.map(tab => (
+              {TABS.filter(tab => !(activeSite && tab === 'sites')).map(tab => (
                 <button
                   key={tab}
                   id={`campaign-planning-${tab}-tab`}
@@ -183,16 +195,18 @@ const RightPanel = ({
                 </button>
               ))}
             </div>
-            <button
-              type="button"
-              id="campaign-planning-add-action-button"
-              className={styles.addAction}
-              title={t('campaignPlanning.addAction')}
-              aria-label={t('campaignPlanning.addAction')}
-              onClick={() => setIsAddActionOpen(true)}
-            >
-              <BsPlusCircle />
-            </button>
+            {activitySiteId && activeTab === 'activity' && (
+              <button
+                type="button"
+                id="campaign-planning-add-action-button"
+                className={styles.addAction}
+                title={t('campaignPlanning.addAction')}
+                aria-label={t('campaignPlanning.addAction')}
+                onClick={() => setIsAddActionOpen(true)}
+              >
+                <BsPlusCircle />
+              </button>
+            )}
           </div>
           {activeTab === 'sites' && (
             <SitesTab
@@ -205,7 +219,12 @@ const RightPanel = ({
             />
           )}
           {activeTab === 'activity' && (
-            <ActivityTab activities={activities} instanceId={instanceId} locationId={node.identifier} />
+            <ActivityTab
+              key={activitySiteId ?? 'none'}
+              activities={activities}
+              instanceId={instanceId}
+              locationId={activitySiteId ?? ''}
+            />
           )}
           {activeTab === 'demographics' && <DemographicsTab />}
         </>
@@ -213,7 +232,7 @@ const RightPanel = ({
 
       {isAddActionOpen && (
         <AddActionModal
-          name={name}
+          name={activeSite?.name ?? name}
           actions={actions}
           addedIds={activities.map(activity => activity.identifier)}
           onAdd={addActivity}

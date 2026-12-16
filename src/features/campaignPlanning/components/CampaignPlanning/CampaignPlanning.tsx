@@ -395,10 +395,24 @@ const CampaignPlanning = () => {
     },
     [siteWizard, selectedId]
   );
+  // The site picked in the tree; the right panel captures activities against it
+  const [activeSite, setActiveSite] = useState<{ areaId: string; id: string }>();
+  const selectedActiveSite = useMemo(
+    () =>
+      activeSite && activeSite.areaId === selectedId
+        ? areaSites.find(site => site.identifier === activeSite.id)
+        : undefined,
+    [activeSite, selectedId, areaSites]
+  );
+  const selectArea = useCallback((node?: HierarchyNode) => {
+    setActiveSite(undefined);
+    setSelectedNode(node);
+  }, []);
   const selectTreeSite = useCallback(
     (node: HierarchyNode, site: Site) => {
       if (siteWizard) return;
       if (node.identifier !== selectedId) setSelectedNode(node);
+      setActiveSite({ areaId: node.identifier, id: site.identifier });
       setOpenArea(undefined);
       setOpenSite({ areaId: node.identifier, id: site.identifier, lngLat: getSiteAnchor(site) });
     },
@@ -723,7 +737,7 @@ const CampaignPlanning = () => {
           selectedId={selectedNode?.identifier}
           sitesByArea={treeSites}
           selectedSiteId={selectedSite?.identifier}
-          onSelect={setSelectedNode}
+          onSelect={selectArea}
           onSiteSelect={selectTreeSite}
         />
       ) : (
@@ -739,6 +753,7 @@ const CampaignPlanning = () => {
             isCollapsed={isDetailsCollapsed}
             onCollapsedChange={setIsDetailsCollapsed}
             sites={areaSites}
+            activeSite={selectedActiveSite}
             actions={actions}
             onAddSite={openAddSite}
             onEditSite={openEditSite}
@@ -752,7 +767,7 @@ const CampaignPlanning = () => {
             isOpen={isTableOpen}
             isNarrow={isDetailsCollapsed}
             onToggle={toggleTable}
-            onSelect={setSelectedNode}
+            onSelect={selectArea}
           />
         </>
       )}
