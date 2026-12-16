@@ -71,6 +71,7 @@
     "groupConfiguration": "Group Management",
     "plans": "Plan Management",
     "create": "Create",
+    "add": "Add",
     "delete": "Delete",
     "locationManagement": "Location Management",
     "assign": "Plan Assignment",
