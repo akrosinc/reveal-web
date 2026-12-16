@@ -410,6 +410,7 @@ const DatasetDetails: React.FC<WizardStepProps> = ({ onBack, onNext, defaultValu
                       end: formatDate(action.timingPeriod?.end)
                     },
                     formIdentifier: action.formIdentifier,
+                    actionTemplateIdentifier: action.actionTemplateIdentifier || action.actionTemplate?.identifier || undefined,
                     type: action.type,
                     conditions: action.conditions || []
                   }))

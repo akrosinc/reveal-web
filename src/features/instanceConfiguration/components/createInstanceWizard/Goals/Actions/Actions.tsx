@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Button, Form, Modal } from 'react-bootstrap';
 import { useForm } from 'react-hook-form';
 import { Action } from '../../../../../plan/providers/types';
-import { getActionTitles, getformList } from '../../../../../plan/api';
+import { getActionTemplates, getActionTitles, getformList } from '../../../../../plan/api';
 import Moment from 'moment';
 import { toUtcString } from '../../../../../../utils';
 import { useAppSelector } from '../../../../../../store/hooks';
@@ -20,10 +20,14 @@ interface Props {
 
 const Actions = ({ closeHandler, planPeriod, selectedAction, viewOnly }: Props) => {
     const [actionTitles, setActionTitles] = useState<string[]>([]);
+    const [actionTemplates, setActionTemplates] = useState<{ identifier: string; name?: string }[]>([]);
     const isDarkMode = useAppSelector(state => state.darkMode.value);
 
     useEffect(() => {
         getActionTitles().then(res => setActionTitles(res));
+        getActionTemplates()
+            .then(res => setActionTemplates(res))
+            .catch(() => setActionTemplates([]));
     }, []);
 
     const {
@@ -37,6 +41,8 @@ const Actions = ({ closeHandler, planPeriod, selectedAction, viewOnly }: Props) 
             description: selectedAction?.description,
             identifier: selectedAction?.identifier,
             title: selectedAction?.title,
+            actionTemplateIdentifier:
+                selectedAction?.actionTemplateIdentifier ?? selectedAction?.actionTemplate?.identifier ?? '',
             timingPeriod:
                 selectedAction !== undefined
                     ? {
@@ -52,6 +58,14 @@ const Actions = ({ closeHandler, planPeriod, selectedAction, viewOnly }: Props) 
         }
     }, [actionTitles, selectedAction, setValue]);
 
+    // The template options load asynchronously, so re-apply the selected value once they are present
+    useEffect(() => {
+        const templateId = selectedAction?.actionTemplateIdentifier ?? selectedAction?.actionTemplate?.identifier;
+        if (templateId && actionTemplates.length > 0) {
+            setValue('actionTemplateIdentifier', templateId);
+        }
+    }, [actionTemplates, selectedAction, setValue]);
+
     const { t } = useTranslation();
 
     useEffect(() => {
@@ -64,6 +78,10 @@ const Actions = ({ closeHandler, planPeriod, selectedAction, viewOnly }: Props) 
     const submitHandler = (formData: any) => {
         formData.timingPeriod.start = toUtcString(formData.timingPeriod.start);
         formData.timingPeriod.end = toUtcString(formData.timingPeriod.end);
+        if (!formData.actionTemplateIdentifier) {
+            delete formData.actionTemplateIdentifier;
+        }
+        delete formData.actionTemplate;
         closeHandler(formData);
     };
 
@@ -98,6 +116,21 @@ const Actions = ({ closeHandler, planPeriod, selectedAction, viewOnly }: Props) 
                             ))}
                         </Form.Select>
                         {errors.title && <Form.Label className="text-danger">{errors.title.message}</Form.Label>}
+                    </Form.Group>
+                    <Form.Group className="mb-2">
+                        <Form.Label>Action template</Form.Label>
+                        <Form.Select
+                            id="action-template-input"
+                            disabled={viewOnly}
+                            {...register('actionTemplateIdentifier')}
+                        >
+                            <option value="">No template</option>
+                            {actionTemplates.map(el => (
+                                <option key={el.identifier} value={el.identifier}>
+                                    {el.name || el.identifier}
+                                </option>
+                            ))}
+                        </Form.Select>
                     </Form.Group>
                 </Form>
             </Modal.Body>

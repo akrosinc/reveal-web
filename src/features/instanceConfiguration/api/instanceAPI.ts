@@ -60,6 +60,7 @@ export interface ActionResponse {
   type: string;
   conditions: ConditionResponse[];
   formIdentifier: string;
+  actionTemplate?: { identifier: string; name?: string };
 }
 
 export interface ConditionResponse {
@@ -153,6 +154,7 @@ export interface CreateInstanceRequest {
           end: string;
         };
         formIdentifier: string;
+        actionTemplateIdentifier?: string;
         type: string;
         conditions?: any[];
       }[];
@@ -233,6 +235,7 @@ export interface UpdateInstanceRequest {
           end: string;
         };
         formIdentifier: string;
+        actionTemplateIdentifier?: string;
         type: string;
         conditions?: any[];
       }[];

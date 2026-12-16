@@ -230,6 +230,7 @@ const ActivityTab = ({ activities, instanceId, locationId }: Props) => {
             {!isCollapsed && (
               <>
                 <div className={styles.segRow}>
+
                   {TRANSPORT_MODES.map(mode => (
                     <button
                       key={mode}

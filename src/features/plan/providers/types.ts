@@ -37,6 +37,8 @@ export interface Action {
   formIdentifier: string;
   type: string;
   conditions: ConditionModel[];
+  actionTemplateIdentifier?: string;
+  actionTemplate?: { identifier: string; name?: string };
 }
 
 export interface ConditionModel {

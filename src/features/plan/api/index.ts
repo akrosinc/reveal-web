@@ -113,6 +113,13 @@ export const deleteCondition = async (
   return data;
 };
 
+export const getActionTemplates = async (): Promise<{ identifier: string; name?: string }[]> => {
+  const data = await api
+    .get<PageableModel<{ identifier: string; name?: string }>>('action-template?size=1000&sort=name,asc')
+    .then(response => response.data.content);
+  return data;
+};
+
 export const getformList = async (): Promise<{ identifier: string; name: string }[]> => {
   const data = await api.get<{ identifier: string; name: string }[]>('form/dropdown').then(response => response.data);
   return data;
