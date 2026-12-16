@@ -63,6 +63,11 @@
   font-size: 12.5px;
 }
 
+.editField {
+  align-items: center;
+  min-height: 34px;
+}
+
 .fieldLabel {
   color: var(--sub-ink);
 }
@@ -356,7 +361,6 @@
 }
 
 .statusRow {
-  composes: buttonReset from '../../styles/deck.module.css';
   padding: 7px 17px;
 }
 
@@ -393,10 +397,6 @@
 
 .statusLabel {
   color: var(--sub-ink);
-}
-
-.statusRow:hover .statusLabel {
-  color: var(--teal);
 }
 
 .statusValue {

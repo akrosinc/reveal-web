@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from 'react';
 import { Dropdown } from 'react-bootstrap';
 import { useTranslation } from 'react-i18next';
-import { BsCheckLg, BsChevronDown, BsChevronLeft, BsEye, BsEyeSlash, BsPlusCircle } from 'react-icons/bs';
+import { BsCheckLg, BsChevronDown, BsChevronLeft, BsEye, BsEyeSlash, BsPeopleFill, BsPlusCircle } from 'react-icons/bs';
 import AuthorizedElement from '../../../../components/AuthorizedElement';
 import {
   CAMPAIGN_PLANNING_ADD_DATASET,
@@ -13,6 +13,7 @@ import {
   InstanceListItem,
   RasterDataset,
   SimulationDataset,
+  Site,
   Team,
   ValueRange
 } from '../../providers/types';
@@ -60,7 +61,10 @@ interface Props {
   isDatasetsLoading: boolean;
   isTeamsLoading: boolean;
   selectedId?: string;
+  sitesByArea: Record<string, Site[]>;
+  selectedSiteId?: string;
   onSelect: (node: HierarchyNode) => void;
+  onSiteSelect: (node: HierarchyNode, site: Site) => void;
 }
 
 const LeftPanel = ({
@@ -91,7 +95,10 @@ const LeftPanel = ({
   isDatasetsLoading,
   isTeamsLoading,
   selectedId,
-  onSelect
+  sitesByArea,
+  selectedSiteId,
+  onSelect,
+  onSiteSelect
 }: Props) => {
   const { t } = useTranslation();
   const [searchTerm, setSearchTerm] = useState('');
@@ -186,7 +193,10 @@ const LeftPanel = ({
                   nodes={filteredHierarchy}
                   selectedId={selectedId}
                   expandAll={!!searchTerm.trim()}
+                  sitesByArea={sitesByArea}
+                  selectedSiteId={selectedSiteId}
                   onSelect={onSelect}
+                  onSiteSelect={onSiteSelect}
                 />
                 {isHierarchyLoading ? (
                   <Skeleton widths={['45%', '60%', '52%', '68%']} />
@@ -299,8 +309,14 @@ const LeftPanel = ({
                   <Skeleton widths={['72%']} />
                 ) : teams.length ? (
                   teams.map(team => (
-                    <div key={team.identifier} className={styles.item}>
-                      {t('campaignPlanning.teamMembers', { name: team.name, count: team.members?.length ?? 0 })}
+                    <div key={team.identifier} className={styles.teamRow} title={team.name}>
+                      <span className={styles.teamIcon}>
+                        <BsPeopleFill />
+                      </span>
+                      <span className={styles.teamName}>{team.name}</span>
+                      <span className={styles.teamCount}>
+                        {t('campaignPlanning.teamMembersCount', { count: team.members?.length ?? 0 })}
+                      </span>
                     </div>
                   ))
                 ) : (

@@ -3,9 +3,19 @@ import { useTranslation } from 'react-i18next';
 import { BsChevronUp, BsPlusCircle } from 'react-icons/bs';
 import { toast } from 'react-toastify';
 import { getRecaptureLimitsByInstanceAndLocation } from '../../api';
-import { POPULATION, SCHOOLS, ZONES } from '../../placeholderData';
-import { Action, HierarchyNode, Site, SiteGeometry, SiteTargets } from '../../providers/types';
-import { getSiteGroups } from '../../utils/sites';
+import {
+  getSiteTargetTag,
+  SITE_GEOGRAPHIC_LEVEL,
+  SITE_TYPES,
+  TAG_SCHOOLS,
+  TAG_USER_POPULATION,
+  TAG_ZONES
+} from '../../constants';
+import { useTagCounts } from '../../hooks/useTagCounts';
+import { Action, HierarchyNode, LocationFeature, Site, SiteGeometry, TagValues } from '../../providers/types';
+import { getPopulationTotal } from '../../utils/population';
+import { getAddableTypeIds, getSiteGroups } from '../../utils/sites';
+import { formatTagValue, toSitesAdded, toSiteTargets } from '../../utils/tagCounts';
 import ActivityTab from './ActivityTab';
 import AddActionModal from './AddActionModal';
 import DemographicsTab from './DemographicsTab';
@@ -13,6 +23,7 @@ import Field from './Field';
 import PopulationModal from './PopulationModal';
 import SiteGroupModal from './SiteGroupModal';
 import SitesTab from './SitesTab';
+import UserPopulationField from './UserPopulationField';
 import ZonesSchoolsModal, { ZonesSchoolsCounts } from './ZonesSchoolsModal';
 import styles from './RightPanel.module.css';
 
@@ -20,35 +31,41 @@ type Tab = 'sites' | 'activity' | 'demographics';
 
 const TABS: Tab[] = ['sites', 'activity', 'demographics'];
 
-const NO_TARGETS: SiteTargets = {};
+const NO_VALUES: TagValues = {};
 
 interface Props {
   node: HierarchyNode;
+  instanceId?: string;
+  areaTagValues?: TagValues;
+  areaPopulation?: LocationFeature['properties']['population'];
   isCollapsed: boolean;
   onCollapsedChange: (isCollapsed: boolean) => void;
   sites: Site[];
-  onAddSite: (geometry: SiteGeometry) => void;
   actions: Action[];
-  instanceId?: string;
+  onAddSite: (geometry: SiteGeometry, typeIds: string[]) => void;
+  onEditSite: (site: Site) => void;
+  onDeleteSite: (identifier: string) => Promise<void>;
 }
 
 const RightPanel = ({
   node,
+  instanceId,
+  areaTagValues,
+  areaPopulation,
   isCollapsed,
   onCollapsedChange: setIsCollapsed,
   sites,
   onAddSite,
   actions,
-  instanceId
+  onEditSite,
+  onDeleteSite
 }: Props) => {
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<Tab>('sites');
   const [isAddActionOpen, setIsAddActionOpen] = useState(false);
   const [isPopulationOpen, setIsPopulationOpen] = useState(false);
   const [openSiteGeometry, setOpenSiteGeometry] = useState<SiteGeometry>();
-  const [siteTargetsByArea, setSiteTargetsByArea] = useState<Record<string, SiteTargets>>({});
   const [isZonesSchoolsOpen, setIsZonesSchoolsOpen] = useState(false);
-  const [zonesSchoolsByArea, setZonesSchoolsByArea] = useState<Record<string, ZonesSchoolsCounts>>({});
   // Activities the user has added per area, from the add-action modal
   const [activitiesByArea, setActivitiesByArea] = useState<Record<string, Action[]>>({});
   const activities = activitiesByArea[node.identifier] ?? [];
@@ -85,18 +102,28 @@ const RightPanel = ({
       isCurrent = false;
     };
   }, [instanceId, areaId, actions]);
-  const zonesSchools = zonesSchoolsByArea[node.identifier] ?? { zones: ZONES, schools: SCHOOLS };
-  const saveZonesSchools = (counts: ZonesSchoolsCounts) =>
-    setZonesSchoolsByArea(current => ({ ...current, [node.identifier]: counts }));
-  const siteTargets = siteTargetsByArea[node.identifier] ?? NO_TARGETS;
-  const saveSiteTarget = (typeId: string, target: number) =>
-    setSiteTargetsByArea(current => ({
-      ...current,
-      [node.identifier]: { ...current[node.identifier], [typeId]: target }
-    }));
-  const siteGroups = useMemo(() => getSiteGroups(sites, siteTargets), [sites, siteTargets]);
-  const openSiteGroup = siteGroups.find(group => group.geometry === openSiteGeometry);
   const { name, geographicLevel } = node.properties;
+  const isCatchment = geographicLevel?.toLowerCase() === SITE_GEOGRAPHIC_LEVEL;
+  const { values, save } = useTagCounts(node.identifier, isCatchment, instanceId);
+  const tagValues = (isCatchment ? values : areaTagValues) ?? NO_VALUES;
+  const canEditCounts = isCatchment && !!values;
+  const zonesSchools = { zones: tagValues[TAG_ZONES] ?? 0, schools: tagValues[TAG_SCHOOLS] ?? 0 };
+  const saveZonesSchools = (counts: ZonesSchoolsCounts) => {
+    const tags = [
+      { tag: TAG_ZONES, count: counts.zones },
+      { tag: TAG_SCHOOLS, count: counts.schools }
+    ].filter(item => item.count !== (tagValues[item.tag] ?? 0));
+    return tags.length ? save(tags) : Promise.resolve();
+  };
+  const saveSiteTarget = (typeId: string, target: number) => {
+    const type = SITE_TYPES.find(item => item.id === typeId);
+    return type ? save([{ tag: getSiteTargetTag(type.subtype), count: target }]) : Promise.resolve();
+  };
+  const siteGroups = useMemo(
+    () => getSiteGroups(sites, toSiteTargets(tagValues), isCatchment ? undefined : toSitesAdded(tagValues)),
+    [sites, tagValues, isCatchment]
+  );
+  const openSiteGroup = siteGroups.find(group => group.geometry === openSiteGeometry);
 
   return (
     // Collapsed (design state 4): only the header stays, the rail and panel body fold away
@@ -119,13 +146,15 @@ const RightPanel = ({
       <div className={styles.type}>{geographicLevel}</div>
       <Field
         label={t('campaignPlanning.mohPopulation')}
-        value={POPULATION.moh}
+        value={formatTagValue(getPopulationTotal(areaPopulation))}
         onClick={() => setIsPopulationOpen(true)}
       />
-      <Field
-        label={t('campaignPlanning.userPopulation')}
-        value={POPULATION.user}
+      <UserPopulationField
+        key={node.identifier}
+        value={tagValues[TAG_USER_POPULATION]}
+        canEdit={canEditCounts}
         className={isCollapsed ? styles.fieldDivider : undefined}
+        onSave={count => save([{ tag: TAG_USER_POPULATION, count }])}
       />
       {isCollapsed ? (
         <button
@@ -171,8 +200,8 @@ const RightPanel = ({
               zonesSchools={zonesSchools}
               onEditZonesSchools={() => setIsZonesSchoolsOpen(true)}
               onOpenGroup={group => setOpenSiteGeometry(group.geometry)}
-              isLowestLevel={!node.children?.length}
-              onAddSite={onAddSite}
+              isCatchment={isCatchment}
+              canEditCounts={canEditCounts}
             />
           )}
           {activeTab === 'activity' && (
@@ -191,7 +220,6 @@ const RightPanel = ({
           onClose={() => setIsAddActionOpen(false)}
         />
       )}
-      {isPopulationOpen && <PopulationModal name={name} onClose={() => setIsPopulationOpen(false)} />}
       {isZonesSchoolsOpen && (
         <ZonesSchoolsModal
           name={name}
@@ -205,6 +233,18 @@ const RightPanel = ({
           group={openSiteGroup}
           name={name}
           onTargetChange={saveSiteTarget}
+          canEditTargets={canEditCounts}
+          canAddSites={isCatchment}
+          onAddSite={() => {
+            setOpenSiteGeometry(undefined);
+            onAddSite(openSiteGroup.geometry, getAddableTypeIds(openSiteGroup));
+          }}
+          onEditSite={identifier => {
+            const site = sites.find(item => item.identifier === identifier);
+            setOpenSiteGeometry(undefined);
+            if (site) onEditSite(site);
+          }}
+          onDeleteSite={onDeleteSite}
           onClose={() => setOpenSiteGeometry(undefined)}
         />
       )}

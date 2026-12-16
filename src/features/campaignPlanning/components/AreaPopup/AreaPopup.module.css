@@ -121,8 +121,7 @@
   display: none;
 }
 
-.primary,
-.danger {
+.primary {
   padding: 7px 0;
   border: 0;
   border-radius: 8px;
@@ -142,23 +141,33 @@
   background: var(--teal-hover);
 }
 
-.danger {
+.unassignButton {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
   background: var(--danger);
+  cursor: pointer;
+  transition: background-color 0.15s;
 }
 
-.danger:hover {
+.unassignButton:hover {
   background: #d93d42;
 }
 
 .primary:disabled,
-.danger:disabled {
+.unassignButton:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
 .close:focus-visible,
 .primary:focus-visible,
-.danger:focus-visible {
+.unassignButton:focus-visible {
   outline: 2px solid var(--teal);
   outline-offset: 2px;
 }

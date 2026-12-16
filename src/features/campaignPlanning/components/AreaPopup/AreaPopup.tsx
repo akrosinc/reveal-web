@@ -1,48 +1,40 @@
 import { useTranslation } from 'react-i18next';
 import { BsGeoAltFill, BsX } from 'react-icons/bs';
-import {
-  CAMPAIGN_PLANNING_ADD_TO_CAMPAIGN,
-  CAMPAIGN_PLANNING_ASSIGN_TO_TEAM,
-  CAMPAIGN_PLANNING_REMOVE_FROM_CAMPAIGN
-} from '../../../../constants';
+import { CAMPAIGN_PLANNING_ASSIGN_TO_TEAM } from '../../../../constants';
 import { useAuthorization } from '../../../../hooks/useAuthorization';
-import { LocationFeature, SimulationDataset } from '../../providers/types';
+import { LocationFeature, LocationTeam, SimulationDataset } from '../../providers/types';
 import { getDatasetColor } from '../../utils/datasets';
+import { getPopulationTotal } from '../../utils/population';
 import styles from './AreaPopup.module.css';
+import PopupTeams from './PopupTeams';
 
 interface Props {
   location: LocationFeature;
+  assignedTeams: LocationTeam[];
   datasets: SimulationDataset[];
   isAssigned: boolean;
   hasTeams: boolean;
-  isSaving: boolean;
-  onCampaignToggle: () => void;
+  isSavingTeam: boolean;
   onAssignTeam: () => void;
+  onUnassignTeam: (teamId: string) => void;
   onClose: () => void;
 }
 
-const getPopulation = (population: LocationFeature['properties']['population']) => {
-  if (!population) return undefined;
-  const sum = typeof population === 'string' ? JSON.parse(population)?.sum : population.sum;
-  return typeof sum === 'number' ? Math.round(sum).toLocaleString() : undefined;
-};
-
 const AreaPopup = ({
   location,
+  assignedTeams,
   datasets,
   isAssigned,
   hasTeams,
-  isSaving,
-  onCampaignToggle,
+  isSavingTeam,
   onAssignTeam,
+  onUnassignTeam,
   onClose
 }: Props) => {
   const { t } = useTranslation();
-  const canAdd = useAuthorization([CAMPAIGN_PLANNING_ADD_TO_CAMPAIGN]);
-  const canRemove = useAuthorization([CAMPAIGN_PLANNING_REMOVE_FROM_CAMPAIGN]);
   const canAssignTeam = useAuthorization([CAMPAIGN_PLANNING_ASSIGN_TO_TEAM]);
   const { name, geographicLevel, childrenNumber, metadata, population } = location.properties;
-  const populationTotal = getPopulation(population);
+  const populationTotal = getPopulationTotal(population)?.toLocaleString();
 
   return (
     <div className={styles.card}>
@@ -89,38 +81,17 @@ const AreaPopup = ({
         );
       })}
 
+      <PopupTeams
+        assignedTeams={assignedTeams}
+        canUnassign={isAssigned && canAssignTeam}
+        isSaving={isSavingTeam}
+        onUnassign={onUnassignTeam}
+      />
+
       <div className={styles.actions}>
-        {!isAssigned && canAdd && (
-          <button
-            type="button"
-            id="campaign-planning-add-to-campaign"
-            className={styles.primary}
-            disabled={isSaving}
-            onClick={onCampaignToggle}
-          >
-            {t('campaignPlanning.addToCampaign')}
-          </button>
-        )}
         {isAssigned && hasTeams && canAssignTeam && (
-          <button
-            type="button"
-            id="campaign-planning-assign-team"
-            className={styles.primary}
-            disabled={isSaving}
-            onClick={onAssignTeam}
-          >
-            {t('campaignPlanning.assignTeam')}
-          </button>
-        )}
-        {isAssigned && canRemove && (
-          <button
-            type="button"
-            id="campaign-planning-remove-from-campaign"
-            className={styles.danger}
-            disabled={isSaving}
-            onClick={onCampaignToggle}
-          >
-            {t('campaignPlanning.removeFromCampaign')}
+          <button type="button" id="campaign-planning-assign-team" className={styles.primary} onClick={onAssignTeam}>
+            {t('campaignPlanning.assignToTeam')}
           </button>
         )}
       </div>

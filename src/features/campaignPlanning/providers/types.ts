@@ -5,6 +5,7 @@ export interface HierarchyNodeProperties {
   geographicLevel: string;
   parentIdentifier: string;
   childrenNumber: number;
+  locationSubtype?: LocationSubtype;
 }
 
 export interface HierarchyNode {
@@ -56,9 +57,29 @@ export interface LocationFeature {
     id: string;
     metadata: LocationMetadata[];
     assigned?: boolean;
-    population?: { sum?: number } | string;
+    population?: LocationPopulation | string;
   };
   ancestry: string[];
+  teams?: LocationTeam[];
+}
+
+export interface LocationPopulation {
+  sum?: number;
+  male?: number;
+  female?: number;
+  Pyramids?: PopulationAgeGroup[];
+}
+
+export interface PopulationAgeGroup {
+  AgeGroup: string;
+  MalePop?: number;
+  FemalePop?: number;
+  TotalPop?: number;
+}
+
+export interface LocationTeam {
+  identifier: string;
+  name: string;
 }
 
 // One dataset = one tag (e.g. "asthma-min"), so it gives one value per location
@@ -135,24 +156,30 @@ export interface LocationDataRequest {
   includeGeometry: boolean;
   parentLocationId: string;
   campaignManagementFeatures: boolean;
+  userTagNames: string[];
 }
 
 export type SiteGeometry = 'polygon' | 'point';
+
+export type LocationSubtype = 'OUTREACH' | 'STATIC' | 'H2R' | 'MOBILE' | 'SCHOOL' | 'HPV';
 
 export interface SiteType {
   id: string;
   name: string;
   label: string;
   geometry: SiteGeometry;
+  subtype: LocationSubtype;
 }
 
 export interface Site {
   identifier: string;
   name: string;
   typeId: string;
+  subtype?: LocationSubtype;
   geometry: SiteGeometry;
-  location: GeoJSON.Point;
+  locations: GeoJSON.Point[];
   boundary?: GeoJSON.Polygon;
+  radius?: number;
 }
 
 export type SiteTargets = Record<string, number>;
@@ -262,3 +289,39 @@ export interface Plan {
   title?: string;
   goals?: Goal[];
 }
+export interface CustomLocationRequest {
+  parentLocationIdentifier: string;
+  locationSubtype: LocationSubtype;
+  name: string;
+  boundaryGeographicLevelName: string;
+  pointGeographicLevelName: string;
+  locationBoundary?: GeoJSON.Polygon;
+  points: GeoJSON.Point[];
+  tagName?: string;
+  planIdentifier: string;
+}
+
+export interface CustomLocation {
+  identifier: string;
+  geometry: GeoJSON.Geometry;
+  properties: {
+    name: string;
+    locationSubtype: LocationSubtype;
+    parentIdentifier: string;
+  };
+}
+
+export type SiteCounts = Record<string, number>;
+
+export interface TagCount {
+  tag: string;
+  count?: number | null;
+  total?: number | null;
+}
+
+export interface LocationTagCounts {
+  locationId: string;
+  tags?: TagCount[];
+}
+
+export type TagValues = Record<string, number>;

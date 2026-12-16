@@ -9,19 +9,17 @@ import styles from './TeamAssignDialog.module.css';
 interface Props {
   planId: string;
   locationId: string;
-  locationName: string;
+  subtitle: string;
   teams: Team[];
-  onDone: () => void;
+  onDone: (teamIds: string[]) => void;
   onClose: () => void;
 }
 
-const TeamAssignDialog = ({ planId, locationId, locationName, teams, onDone, onClose }: Props) => {
+const TeamAssignDialog = ({ planId, locationId, subtitle, teams, onDone, onClose }: Props) => {
   const { t } = useTranslation();
   const [teamLocations, setTeamLocations] = useState<Record<string, string[]>>();
-  const [selectedId, setSelectedId] = useState<string>();
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
-  const selectedLocations = selectedId ? teamLocations?.[selectedId] ?? [] : [];
-  const isSelectedAssigned = selectedLocations.includes(locationId);
 
   useEffect(() => {
     let isCurrent = true;
@@ -36,15 +34,16 @@ const TeamAssignDialog = ({ planId, locationId, locationName, teams, onDone, onC
     };
   }, [teams, planId]);
 
+  const toggleTeam = (teamId: string) =>
+    setSelectedIds(current => (current.includes(teamId) ? current.filter(id => id !== teamId) : [...current, teamId]));
+
   const save = () => {
-    if (!selectedId) return;
-    const locationIds = isSelectedAssigned
-      ? selectedLocations.filter(id => id !== locationId)
-      : [...selectedLocations, locationId];
     setIsSaving(true);
-    assignLocationsToTeam(selectedId, locationIds, planId)
+    Promise.all(
+      selectedIds.map(teamId => assignLocationsToTeam(teamId, [...(teamLocations?.[teamId] ?? []), locationId], planId))
+    )
       .then(() => {
-        onDone();
+        onDone(selectedIds);
         onClose();
       })
       .catch(err => {
@@ -54,25 +53,22 @@ const TeamAssignDialog = ({ planId, locationId, locationName, teams, onDone, onC
   };
 
   return (
-    <DeckModal
-      title={t('campaignPlanning.selectTeam')}
-      subtitle={t('campaignPlanning.catchment', { name: locationName })}
-      onClose={onClose}
-    >
+    <DeckModal title={t('campaignPlanning.selectTeam')} subtitle={subtitle} onClose={onClose}>
       {!teamLocations ? (
         <div className={styles.loading}>{t('campaignPlanning.loadingTeams')}</div>
       ) : (
-        <div className={styles.list} role="radiogroup">
+        <div className={styles.list}>
           {teams.map(team => {
             const isAssigned = teamLocations[team.identifier]?.includes(locationId);
+            const isSelected = selectedIds.includes(team.identifier);
             return (
               <button
                 key={team.identifier}
                 type="button"
-                role="radio"
-                aria-checked={team.identifier === selectedId}
-                className={team.identifier === selectedId ? `${styles.team} ${styles.selected}` : styles.team}
-                onClick={() => setSelectedId(team.identifier)}
+                aria-pressed={isSelected}
+                className={isSelected ? `${styles.team} ${styles.selected}` : styles.team}
+                disabled={isAssigned}
+                onClick={() => toggleTeam(team.identifier)}
               >
                 <span className={styles.teamName}>{team.name}</span>
                 <span className={styles.teamMeta}>
@@ -91,11 +87,11 @@ const TeamAssignDialog = ({ planId, locationId, locationName, teams, onDone, onC
         <button
           type="button"
           id="campaign-planning-team-save"
-          className={isSelectedAssigned ? styles.unassign : styles.assign}
-          disabled={!selectedId || isSaving}
+          className={styles.assign}
+          disabled={!selectedIds.length || isSaving}
           onClick={save}
         >
-          {isSelectedAssigned ? t('campaignPlanning.unassign') : t('campaignPlanning.assign')}
+          {t('campaignPlanning.assign')}
         </button>
       </div>
     </DeckModal>

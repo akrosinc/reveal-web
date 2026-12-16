@@ -5,6 +5,8 @@ import {
   ActionLocationRecaptureLimitResponse,
   CostByLocationRequest,
   CostByLocationResponse,
+  CustomLocation,
+  CustomLocationRequest,
   DatasetDeleteRequest,
   DatasetUpdateRequest,
   InstanceHierarchy,
@@ -12,7 +14,9 @@ import {
   LocationDataRequest,
   LocationFeature,
   Plan,
+  LocationTagCounts,
   PlanSimulation,
+  TagCount,
   Team
 } from '../providers/types';
 
@@ -25,7 +29,7 @@ export const getInstances = async (): Promise<PageableModel<InstanceListItem>> =
 
 export const getInstanceHierarchy = async (instanceId: string): Promise<InstanceHierarchy> => {
   const data = await api
-    .get<InstanceHierarchy>(`instance/hierarchy?instanceIdentifier=${instanceId}`)
+    .get<InstanceHierarchy>(`instance/filtered-hierarchy?instanceIdentifier=${instanceId}`)
     .then(response => response.data);
   return data;
 };
@@ -59,10 +63,6 @@ export const updateSimulationDataset = async (request: DatasetUpdateRequest): Pr
 
 export const deleteSimulationDataset = async (request: DatasetDeleteRequest): Promise<void> => {
   await api.delete('simulation/dataset', { data: request });
-};
-
-export const assignLocationsToPlan = async (planId: string, locationIds: string[]): Promise<void> => {
-  await api.post(`plan/${planId}/assignLocations`, { locations: locationIds });
 };
 
 export const getTeamLocations = async (teamId: string, planId: string): Promise<string[]> => {
@@ -108,6 +108,65 @@ export const getCostsByInstanceAndLocation = async (
   return data;
 };
 
+const getInstanceConfig = (instanceId?: string) => (instanceId ? { headers: { 'X-Instance-ID': instanceId } } : {});
+
+export const getCustomLocations = async (parentLocationId: string, instanceId?: string): Promise<CustomLocation[]> => {
+  const data = await api
+    .get<CustomLocation[]>(
+      `instance-custom-location?parentLocationId=${parentLocationId}`,
+      getInstanceConfig(instanceId)
+    )
+    .then(response => response.data);
+  return data;
+};
+
+export const createCustomLocation = async (
+  request: CustomLocationRequest,
+  instanceId?: string
+): Promise<CustomLocation[]> => {
+  const data = await api
+    .post<CustomLocation[]>('instance-custom-location', request, getInstanceConfig(instanceId))
+    .then(response => response.data);
+  return data;
+};
+
+export const updateCustomLocation = async (
+  identifier: string,
+  request: CustomLocationRequest,
+  instanceId?: string
+): Promise<CustomLocation[]> => {
+  const data = await api
+    .put<CustomLocation[]>(`instance-custom-location/${identifier}`, request, getInstanceConfig(instanceId))
+    .then(response => response.data);
+  return data;
+};
+
+export const deleteCustomLocation = async (
+  identifier: string,
+  tagName?: string,
+  instanceId?: string
+): Promise<void> => {
+  await api.delete(`instance-custom-location/${identifier}`, {
+    ...getInstanceConfig(instanceId),
+    params: { tagName }
+  });
+};
+
+export const getTagCounts = async (
+  locationId: string,
+  tags: string[],
+  instanceId?: string
+): Promise<LocationTagCounts> => {
+  const data = await api
+    .post<LocationTagCounts>(
+      'instance-custom-location/entitytag/getcounts',
+      { locationId, tags },
+      getInstanceConfig(instanceId)
+    )
+    .then(response => response.data);
+  return data;
+};
+
 // Recapture limits saved for a location within an instance (action_location_recapture_limit)
 export const getRecaptureLimitsByInstanceAndLocation = async (
   instanceId: string,
@@ -119,4 +178,12 @@ export const getRecaptureLimitsByInstanceAndLocation = async (
     )
     .then(response => response.data);
   return data;
+};
+
+export const setTagCount = async (locationId: string, { tag, count }: TagCount, instanceId?: string): Promise<void> => {
+  await api.post(
+    'instance-custom-location/entity-tag-counts',
+    { locationId, tag, count },
+    getInstanceConfig(instanceId)
+  );
 };

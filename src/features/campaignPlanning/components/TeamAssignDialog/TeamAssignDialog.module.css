@@ -5,9 +5,13 @@
 }
 
 .list {
+  composes: scroll from '../../styles/deck.module.css';
   display: flex;
   flex-direction: column;
   gap: 6px;
+  max-height: 260px;
+  margin-right: -6px;
+  padding-right: 6px;
 }
 
 .team {
@@ -23,7 +27,11 @@
   cursor: pointer;
 }
 
-.team:hover {
+.team:disabled {
+  cursor: default;
+}
+
+.team:hover:not(:disabled) {
   border-color: var(--teal);
 }
 
@@ -61,8 +69,7 @@
 }
 
 .cancel,
-.assign,
-.unassign {
+.assign {
   flex: 1;
   padding: 6px 0;
   border: 0;
@@ -92,25 +99,14 @@
   background: var(--teal-hover);
 }
 
-.unassign {
-  background: var(--danger);
-  color: #fff;
-}
-
-.unassign:hover {
-  background: #d93d42;
-}
-
-.assign:disabled,
-.unassign:disabled {
+.assign:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
 .team:focus-visible,
 .cancel:focus-visible,
-.assign:focus-visible,
-.unassign:focus-visible {
+.assign:focus-visible {
   outline: 2px solid var(--teal);
   outline-offset: 2px;
 }

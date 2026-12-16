@@ -1,5 +1,9 @@
 import { Site } from '../providers/types';
+import { distance } from '@turf/turf';
 import {
+  getAddableTypeIds,
+  getPointSiteBoundary,
+  getSiteAnchor,
   getSegmentOutsidePoints,
   getSiteGroups,
   getSnapSegments,
@@ -7,8 +11,12 @@ import {
   isPolygonInside,
   isSelfIntersecting,
   Position,
-  toPolygon
+  removeSiteLocations,
+  toCustomLocationRequest,
+  toPolygon,
+  toSites
 } from './sites';
+import { CustomLocation, LocationFeature } from '../providers/types';
 
 const square: GeoJSON.Polygon = {
   type: 'Polygon',
@@ -28,7 +36,7 @@ const site = (typeId: string, geometry: Site['geometry']): Site => ({
   name: `${typeId} site`,
   typeId,
   geometry,
-  location: { type: 'Point', coordinates: [1, 1] }
+  locations: [{ type: 'Point', coordinates: [1, 1] }]
 });
 
 describe('getSiteGroups', () => {
@@ -38,7 +46,22 @@ describe('getSiteGroups', () => {
     expect(polygonGroup.mapped).toBe(1);
     expect(polygonGroup.target).toBe(0);
     expect(polygonGroup.types.find(type => type.label === 'Static sites')?.count).toBe(1);
-    expect(pointGroup.sites).toEqual([{ name: 'mobile site', type: 'Mobile', isMapped: true }]);
+    expect(pointGroup.sites).toEqual([{ identifier: 'mobile', name: 'mobile site', type: 'Mobile', isMapped: true }]);
+  });
+
+  it('counts a site as mapped only when it has at least one point', () => {
+    const [polygonGroup] = getSiteGroups([
+      { ...site('outreach', 'polygon'), locations: [] },
+      {
+        ...site('static', 'polygon'),
+        locations: [
+          { type: 'Point', coordinates: [1, 1] },
+          { type: 'Point', coordinates: [2, 2] }
+        ]
+      }
+    ]);
+    expect(polygonGroup.mapped).toBe(1);
+    expect(polygonGroup.sites.map(item => item.isMapped)).toEqual([false, true]);
   });
 
   it('adds up the target of each type in the group', () => {
@@ -47,6 +70,17 @@ describe('getSiteGroups', () => {
     expect(pointGroup.mapped).toBe(1);
     expect(pointGroup.target).toBe(22);
     expect(pointGroup.types.map(type => type.target)).toEqual([12, 10]);
+  });
+
+  it('uses the added counts instead of the sites when they are passed', () => {
+    const [polygonGroup, pointGroup] = getSiteGroups(
+      [site('static', 'polygon')],
+      { outreach: 9 },
+      { outreach: 4, h2r: 3 }
+    );
+    expect([polygonGroup.mapped, polygonGroup.target]).toEqual([7, 9]);
+    expect(polygonGroup.types.map(type => type.count)).toEqual([4, 0, 3]);
+    expect(pointGroup.mapped).toBe(0);
   });
 
   it('starts at zero without sites', () => {
@@ -139,5 +173,144 @@ describe('inside checks', () => {
     expect(getSegmentOutsidePoints([1, 1], [9, 1], notch)).toEqual([]);
     expect(getSegmentOutsidePoints([0, 0], [10, 0], notch)).toEqual([]);
     expect(getSegmentOutsidePoints([2, 8], [8, 8], notch)).toEqual([[5, 8]]);
+  });
+});
+
+describe('getPointSiteBoundary', () => {
+  it('draws a closed circle with every corner at the radius in meters', () => {
+    const center: Position = [28.3467, -15.4123];
+    const ring = getPointSiteBoundary(center, 1000).coordinates[0];
+
+    expect(ring[0]).toEqual(ring[ring.length - 1]);
+    ring.forEach(position => expect(distance(center, position, { units: 'meters' })).toBeCloseTo(1000, 0));
+  });
+});
+
+describe('getAddableTypeIds', () => {
+  it('only allows types with a target above their added sites', () => {
+    const [polygonGroup, pointGroup] = getSiteGroups([site('static', 'polygon')], { outreach: 2, static: 1 });
+    expect(getAddableTypeIds(polygonGroup)).toEqual(['outreach']);
+    expect(getAddableTypeIds(pointGroup)).toEqual([]);
+  });
+});
+
+describe('getSiteAnchor', () => {
+  it('uses the first point of the site', () => {
+    expect(getSiteAnchor(site('static', 'polygon'))).toEqual([1, 1]);
+  });
+
+  it('falls back to the first corner of the boundary when the site has no point', () => {
+    expect(getSiteAnchor({ ...site('static', 'polygon'), locations: [], boundary: square })).toEqual([0, 0]);
+  });
+});
+
+describe('toCustomLocationRequest', () => {
+  it('sends the site with its backend type, levels, boundary and points', () => {
+    const polygonSite: Site = { ...site('h2r', 'polygon'), boundary: square };
+    expect(toCustomLocationRequest(polygonSite, 'catchment-1')).toEqual({
+      parentLocationIdentifier: 'catchment-1',
+      locationSubtype: 'H2R',
+      name: 'h2r site',
+      boundaryGeographicLevelName: 'site',
+      pointGeographicLevelName: 'sitepoint',
+      locationBoundary: square,
+      points: [{ type: 'Point', coordinates: [1, 1] }]
+    });
+  });
+
+  it('sends the added tag of the site type only for a new site', () => {
+    expect(toCustomLocationRequest({ ...site('mobile', 'point'), identifier: '' }, 'catchment-1').tagName).toBe(
+      'sites_mobile_added'
+    );
+    expect(toCustomLocationRequest(site('mobile', 'point'), 'catchment-1').tagName).toBeUndefined();
+  });
+
+  it('preserves the HPV subtype when editing a combined school HPV site', () => {
+    const hpvSite = { ...site('school_hpv', 'point'), identifier: 'site-1', subtype: 'HPV' as const };
+    expect(toCustomLocationRequest(hpvSite, 'catchment-1').locationSubtype).toBe('HPV');
+  });
+});
+
+describe('toSites', () => {
+  const location = (
+    identifier: string,
+    geometry: GeoJSON.Geometry,
+    parentIdentifier: string,
+    locationSubtype: CustomLocation['properties']['locationSubtype'] = 'OUTREACH'
+  ): CustomLocation => ({ identifier, geometry, properties: { name: identifier, locationSubtype, parentIdentifier } });
+  const point = (x: number): GeoJSON.Point => ({ type: 'Point', coordinates: [x, 1] });
+
+  it('groups each boundary with its own points', () => {
+    const sites = toSites([
+      location('site-a', square, 'catchment-1'),
+      location('site-a point 1', point(1), 'site-a'),
+      location('site-b', square, 'catchment-1', 'MOBILE'),
+      location('site-a point 2', point(2), 'site-a'),
+      location('site-b point 1', point(3), 'site-b', 'MOBILE')
+    ]);
+
+    expect(sites).toEqual([
+      {
+        identifier: 'site-a',
+        name: 'site-a',
+        typeId: 'outreach',
+        geometry: 'polygon',
+        locations: [point(1), point(2)],
+        boundary: square
+      },
+      {
+        identifier: 'site-b',
+        name: 'site-b',
+        typeId: 'mobile',
+        geometry: 'point',
+        locations: [point(3)],
+        boundary: square,
+        radius: 1000
+      }
+    ]);
+  });
+
+  it('includes HPV sites in the combined school HPV type and preserves their subtype', () => {
+    expect(toSites([location('hpv-site', square, 'catchment-1', 'HPV')])).toEqual([
+      {
+        identifier: 'hpv-site',
+        name: 'hpv-site',
+        typeId: 'school_hpv',
+        subtype: 'HPV',
+        geometry: 'point',
+        locations: [],
+        boundary: square,
+        radius: 1000
+      }
+    ]);
+  });
+});
+
+describe('removeSiteLocations', () => {
+  const location = (identifier: string, geographicLevel: string, locationSubtype?: 'OUTREACH'): LocationFeature => ({
+    identifier,
+    type: 'Feature',
+    geometry: square,
+    properties: {
+      name: identifier,
+      geographicLevel,
+      parentIdentifier: 'catchment',
+      childrenNumber: 0,
+      locationSubtype,
+      id: identifier,
+      metadata: []
+    },
+    ancestry: []
+  });
+
+  it('keeps areas and drops sites, site points and custom locations', () => {
+    const locations = [
+      location('catchment', 'catchment'),
+      location('site', 'site'),
+      location('point', 'sitepoint'),
+      location('custom', 'catchment', 'OUTREACH'),
+      location('upper', 'SITE')
+    ];
+    expect(removeSiteLocations(locations).map(item => item.identifier)).toEqual(['catchment']);
   });
 });

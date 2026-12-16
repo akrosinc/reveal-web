@@ -7,22 +7,28 @@ import { CAMPAIGN_PLANNING_INSTANCE_SELECTION } from '../../../../constants';
 import { useAuthorization } from '../../../../hooks/useAuthorization';
 import { useAppSelector } from '../../../../store/hooks';
 import {
-  assignLocationsToPlan,
+  assignLocationsToTeam,
+  createCustomLocation,
+  deleteCustomLocation,
   deleteSimulationDataset,
+  getCustomLocations,
   getInstanceHierarchy,
   getInstances,
   getInstanceTeams,
   getLocationData,
   getPlan,
   getPlanSimulation,
+  getTeamLocations,
+  updateCustomLocation,
   updateSimulationDataset
 } from '../../api';
-import { MAP_STYLE_DARK, MAP_STYLE_LIGHT } from '../../constants';
+import { getSiteAddedTag, MAP_STYLE_DARK, MAP_STYLE_LIGHT, SITE_GEOGRAPHIC_LEVEL, AREA_TAGS } from '../../constants';
 import {
   HierarchyNode,
   InstanceListItem,
   LocationFeature,
   Plan,
+  LocationTeam,
   PlanSimulation,
   RasterDataset,
   SimulationDataset,
@@ -31,13 +37,21 @@ import {
   Team,
   ValueRange
 } from '../../providers/types';
-import { getIdsAfterRemove, getIdsToAdd } from '../../utils/campaign';
 import { getValueBounds } from '../../utils/datasets';
-import { findPath } from '../../utils/hierarchyTree';
+import { findPath, removeCustomLocations } from '../../utils/hierarchyTree';
 import { splitRasterDatasets } from '../../utils/rasters';
+import {
+  getSiteAnchor,
+  getSiteSubtype,
+  removeSiteLocations,
+  toCustomLocationRequest,
+  toSites
+} from '../../utils/sites';
+import { getTagValues } from '../../utils/tableValues';
 import AddDatasetDialog from '../AddDatasetDialog';
 import AddRasterDialog from '../AddRasterDialog';
 import AreaPopup from '../AreaPopup';
+import SitePopup from '../AreaPopup/SitePopup';
 import BottomTable from '../BottomTable';
 import CampaignMap from '../CampaignMap';
 import LeftPanel from '../LeftPanel';
@@ -127,7 +141,7 @@ const CampaignPlanning = () => {
     let isCurrent = true;
     setIsLoading('hierarchy', true);
     getInstanceHierarchy(instanceId)
-      .then(res => isCurrent && setHierarchy(res.geoTree ?? []))
+      .then(res => isCurrent && setHierarchy(removeCustomLocations(res.geoTree ?? [])))
       .catch(err => isCurrent && toast.error(err))
       .finally(() => isCurrent && setIsLoading('hierarchy', false));
     setIsLoading('teams', true);
@@ -249,9 +263,17 @@ const CampaignPlanning = () => {
 
   const [map, setMap] = useState<Map>();
   const [sitesByArea, setSitesByArea] = useState<Record<string, Site[]>>({});
-  const [siteWizardGeometry, setSiteWizardGeometry] = useState<SiteGeometry>();
+  const [siteWizard, setSiteWizard] = useState<{ geometry: SiteGeometry; site?: Site; typeIds?: string[] }>();
   const selectedId = selectedNode?.identifier;
   const areaSites = useMemo(() => (selectedId ? sitesByArea[selectedId] ?? [] : []), [sitesByArea, selectedId]);
+  const treeSites = useMemo(
+    () => (selectedId && sitesByArea[selectedId] ? { [selectedId]: sitesByArea[selectedId] } : {}),
+    [sitesByArea, selectedId]
+  );
+  const mapSites = useMemo(
+    () => areaSites.filter(site => site.identifier !== siteWizard?.site?.identifier),
+    [areaSites, siteWizard]
+  );
   const catchment = useMemo(
     () => locations.find(location => location.identifier === selectedId)?.geometry,
     [locations, selectedId]
@@ -259,49 +281,144 @@ const CampaignPlanning = () => {
   const snapGeometries = useMemo(
     () => [
       ...locations.filter(location => location.geometry).map(location => location.geometry),
-      ...areaSites.flatMap(site => (site.boundary ? [site.boundary] : []))
+      ...areaSites.flatMap(site => (site.boundary && site.geometry === 'polygon' ? [site.boundary] : []))
     ],
     [locations, areaSites]
   );
+  const isSiteArea = selectedNode?.properties.geographicLevel?.toLowerCase() === SITE_GEOGRAPHIC_LEVEL;
+  const hasAreaSites = !!selectedId && !!sitesByArea[selectedId];
+  const [sitesRequest, setSitesRequest] = useState(0);
+
+  useEffect(() => setSitesByArea({}), [instanceId]);
+
+  useEffect(() => {
+    if (!selectedId || !isSiteArea || hasAreaSites) return;
+    let isCurrent = true;
+    getCustomLocations(selectedId, instanceId)
+      .then(res => isCurrent && setSitesByArea(current => ({ ...current, [selectedId]: toSites(res) })))
+      .catch(err => isCurrent && toast.error(err));
+    return () => {
+      isCurrent = false;
+    };
+  }, [selectedId, isSiteArea, hasAreaSites, instanceId, sitesRequest]);
+
   const saveSite = useCallback(
     (site: Site) => {
-      if (!selectedId) return;
-      setSitesByArea(current => ({ ...current, [selectedId]: [...(current[selectedId] ?? []), site] }));
-      setSiteWizardGeometry(undefined);
-      toast.success(t('campaignPlanning.siteAdded', { name: site.name }));
+      if (!selectedId) return Promise.resolve();
+      const isExisting = !!site.identifier;
+      const request = toCustomLocationRequest(site, planId, selectedId);
+      return (
+        isExisting
+          ? updateCustomLocation(site.identifier, request, instanceId)
+          : createCustomLocation(request, instanceId)
+      )
+        .then(res => {
+          const [saved = site] = toSites(res);
+          setSitesByArea(current => {
+            const sites = current[selectedId];
+            if (!sites) return current;
+            return {
+              ...current,
+              [selectedId]: isExisting
+                ? sites.map(item => (item.identifier === saved.identifier ? saved : item))
+                : [...sites, saved]
+            };
+          });
+          setSitesRequest(current => current + 1);
+          setSiteWizard(undefined);
+          toast.success(
+            t(isExisting ? 'campaignPlanning.siteUpdated' : 'campaignPlanning.siteAdded', { name: saved.name })
+          );
+        })
+        .catch(err => {
+          toast.error(err);
+          throw err;
+        });
     },
-    [selectedId, t]
+    [selectedId, instanceId, t]
   );
-  const closeSiteWizard = useCallback(() => setSiteWizardGeometry(undefined), []);
+  const deleteSite = useCallback(
+    (identifier: string) => {
+      const site = areaSites.find(item => item.identifier === identifier);
+      const tagName = site && getSiteAddedTag(getSiteSubtype(site.typeId, site.subtype));
+      return deleteCustomLocation(identifier, tagName, instanceId)
+        .then(() => {
+          setSitesByArea(current =>
+            selectedId && current[selectedId]
+              ? { ...current, [selectedId]: current[selectedId].filter(item => item.identifier !== identifier) }
+              : current
+          );
+          toast.success(t('campaignPlanning.siteDeleted', { name: site?.name }));
+        })
+        .catch(err => {
+          toast.error(err);
+          throw err;
+        });
+    },
+    [selectedId, instanceId, areaSites, t]
+  );
+  const closeSiteWizard = useCallback(() => setSiteWizard(undefined), []);
+  const openAddSite = useCallback(
+    (geometry: SiteGeometry, typeIds: string[]) => setSiteWizard({ geometry, typeIds }),
+    []
+  );
+  const openEditSite = useCallback((site: Site) => setSiteWizard({ geometry: site.geometry, site }), []);
 
-  useEffect(() => setSiteWizardGeometry(undefined), [selectedId]);
+  useEffect(() => setSiteWizard(undefined), [selectedId]);
   const [openArea, setOpenArea] = useState<{ id: string; lngLat: [number, number] }>();
-  const [assignedOverrides, setAssignedOverrides] = useState<Record<string, boolean>>({});
-  const [isCampaignSaving, setIsCampaignSaving] = useState(false);
-  const [isTeamDialogOpen, setIsTeamDialogOpen] = useState(false);
+  const [openSite, setOpenSite] = useState<{ areaId: string; id: string; lngLat: [number, number] }>();
+  const [teamDialog, setTeamDialog] = useState<{ locationId: string; subtitle: string }>();
+  const [isSavingTeam, setIsSavingTeam] = useState(false);
+  const [locationTeams, setLocationTeams] = useState<Record<string, LocationTeam[]>>({});
   const openLocation = useMemo(
     () => (openArea ? mapLocations.find(location => location.identifier === openArea.id) : undefined),
     [openArea, mapLocations]
   );
-  const isOpenLocationAssigned = openLocation
-    ? assignedOverrides[openLocation.identifier] ?? !!openLocation.properties.assigned
-    : false;
+  const selectedSite = useMemo(
+    () =>
+      openSite && openSite.areaId === selectedId ? areaSites.find(site => site.identifier === openSite.id) : undefined,
+    [openSite, selectedId, areaSites]
+  );
   const openAreaPopup = useCallback(
     (id: string, lngLat: [number, number]) => {
-      if (!siteWizardGeometry) setOpenArea({ id, lngLat });
+      if (siteWizard) return;
+      setOpenSite(undefined);
+      setOpenArea({ id, lngLat });
     },
-    [siteWizardGeometry]
+    [siteWizard]
   );
-  const closeAreaPopup = useCallback(() => setOpenArea(undefined), []);
+  const openSitePopup = useCallback(
+    (id: string, lngLat: [number, number]) => {
+      if (siteWizard || !selectedId) return;
+      setOpenArea(undefined);
+      setOpenSite({ areaId: selectedId, id, lngLat });
+    },
+    [siteWizard, selectedId]
+  );
+  const selectTreeSite = useCallback(
+    (node: HierarchyNode, site: Site) => {
+      if (siteWizard) return;
+      if (node.identifier !== selectedId) setSelectedNode(node);
+      setOpenArea(undefined);
+      setOpenSite({ areaId: node.identifier, id: site.identifier, lngLat: getSiteAnchor(site) });
+    },
+    [siteWizard, selectedId]
+  );
+  const closePopup = useCallback(() => {
+    setOpenArea(undefined);
+    setOpenSite(undefined);
+  }, []);
 
   useEffect(() => {
     setOpenArea(undefined);
-    setIsTeamDialogOpen(false);
+    setTeamDialog(undefined);
   }, [selectedNode]);
 
   useEffect(() => {
-    if (siteWizardGeometry) setOpenArea(undefined);
-  }, [siteWizardGeometry]);
+    if (!siteWizard) return;
+    setOpenArea(undefined);
+    setOpenSite(undefined);
+  }, [siteWizard]);
 
   const reloadTargetAreas = useCallback(() => {
     if (!planId) return;
@@ -310,34 +427,36 @@ const CampaignPlanning = () => {
       .catch(err => toast.error(err));
   }, [planId]);
 
-  const toggleCampaign = () => {
-    if (!planId || !openLocation) return;
-    const id = openLocation.identifier;
-    const ancestry = openLocation.ancestry ?? [];
-    const ids = isOpenLocationAssigned
-      ? getIdsAfterRemove(hierarchy, id, ancestry, targetAreas)
-      : getIdsToAdd(hierarchy, id, ancestry, targetAreas);
-    const changedIds = isOpenLocationAssigned
-      ? getIdsToAdd(hierarchy, id, ancestry, targetAreas).filter(item => !ids.includes(item))
-      : ids;
-    setIsCampaignSaving(true);
-    assignLocationsToPlan(planId, ids)
-      .then(() => {
-        setAssignedOverrides(current => ({
-          ...current,
-          ...Object.fromEntries(changedIds.map(item => [item, !isOpenLocationAssigned]))
-        }));
-        toast.success(
-          t(isOpenLocationAssigned ? 'campaignPlanning.removedFromCampaign' : 'campaignPlanning.addedToCampaign', {
-            name: openLocation.properties.name
-          })
-        );
-        setOpenArea(undefined);
-        reloadTargetAreas();
-      })
-      .catch(err => toast.error(err))
-      .finally(() => setIsCampaignSaving(false));
-  };
+  const updateLocationTeam = useCallback(
+    (locationId: string, teamIds: string[], isAssigned: boolean) => {
+      setLocationTeams(current => {
+        const others = (current[locationId] ?? []).filter(item => !teamIds.includes(item.identifier));
+        const added = isAssigned ? teams.filter(team => teamIds.includes(team.identifier)) : [];
+        return { ...current, [locationId]: [...others, ...added] };
+      });
+      reloadTargetAreas();
+    },
+    [teams, reloadTargetAreas]
+  );
+
+  const unassignTeam = useCallback(
+    (locationId: string, teamId: string) => {
+      if (!planId) return;
+      setIsSavingTeam(true);
+      getTeamLocations(teamId, planId)
+        .then(teamLocations =>
+          assignLocationsToTeam(
+            teamId,
+            teamLocations.filter(id => id !== locationId),
+            planId
+          )
+        )
+        .then(() => updateLocationTeam(locationId, [teamId], false))
+        .catch(err => toast.error(err))
+        .finally(() => setIsSavingTeam(false));
+    },
+    [planId, updateLocationTeam]
+  );
 
   // Lowest/highest value of each dataset among the areas on the map: the dataset filter's slider limits
   const valueBounds = useMemo(() => getValueBounds(mapLocations), [mapLocations]);
@@ -472,9 +591,15 @@ const CampaignPlanning = () => {
       ...JSON.parse(datasetIdsKey),
       includeGeometry: true,
       parentLocationId: selectedNode.identifier,
-      campaignManagementFeatures: false
+      campaignManagementFeatures: true, includeTeamsInformation:true,
+        includeLocationMetadata:true,
+      userTagNames: AREA_TAGS
     })
-      .then(res => isCurrent && setLocations(res))
+      .then(res => {
+        if (!isCurrent) return;
+        setLocationTeams(Object.fromEntries(res.map(location => [location.identifier, location.teams ?? []])));
+        setLocations(removeSiteLocations(res));
+      })
       .catch(err => isCurrent && toast.error(err))
       .finally(() => isCurrent && setIsLoading('locations', false));
     return () => {
@@ -482,6 +607,15 @@ const CampaignPlanning = () => {
       setIsLoading('locations', false);
     };
   }, [selectedNode, simulationId, datasetIdsKey, setIsLoading]);
+
+  const selectedArea = useMemo(
+    () => locations.find(location => location.identifier === selectedNode?.identifier),
+    [locations, selectedNode]
+  );
+  const areaTagValues = useMemo(
+    () => (selectedArea ? getTagValues(selectedArea.properties.metadata) : undefined),
+    [selectedArea]
+  );
 
   // Stable handlers, so the memoised panels don't re-render when unrelated state changes
   const openAddDataset = useCallback(() => setIsAddDatasetOpen(true), []);
@@ -502,10 +636,12 @@ const CampaignPlanning = () => {
         hiddenDatasetIds={hiddenDatasetIds}
         rasterDatasets={rasterDatasets}
         hiddenRasterIds={hiddenRasterIds}
-        sites={areaSites}
+        sites={mapSites}
+        selectedSiteId={selectedSite?.identifier}
         onLoad={setMap}
         onAreaClick={openAreaPopup}
-        onPopupClose={closeAreaPopup}
+        onSiteClick={openSitePopup}
+        onPopupClose={closePopup}
         popup={
           openArea && openLocation
             ? {
@@ -513,13 +649,36 @@ const CampaignPlanning = () => {
                 content: (
                   <AreaPopup
                     location={openLocation}
+                    assignedTeams={locationTeams[openLocation.identifier] ?? []}
                     datasets={datasets}
-                    isAssigned={isOpenLocationAssigned}
+                    isAssigned={!!openLocation.properties.assigned}
                     hasTeams={!!teams.length}
-                    isSaving={isCampaignSaving}
-                    onCampaignToggle={toggleCampaign}
-                    onAssignTeam={() => setIsTeamDialogOpen(true)}
-                    onClose={closeAreaPopup}
+                    isSavingTeam={isSavingTeam}
+                    onUnassignTeam={teamId => unassignTeam(openLocation.identifier, teamId)}
+                    onAssignTeam={() =>
+                      setTeamDialog({
+                        locationId: openLocation.identifier,
+                        subtitle: t('campaignPlanning.catchment', { name: openLocation.properties.name })
+                      })
+                    }
+                    onClose={closePopup}
+                  />
+                )
+              }
+            : openSite && selectedSite
+            ? {
+                lngLat: openSite.lngLat,
+                content: (
+                  <SitePopup
+                    site={selectedSite}
+                    assignedTeams={locationTeams[selectedSite.identifier] ?? []}
+                    hasTeams={!!teams.length}
+                    isSavingTeam={isSavingTeam}
+                    onUnassignTeam={teamId => unassignTeam(selectedSite.identifier, teamId)}
+                    onAssignTeam={() =>
+                      setTeamDialog({ locationId: selectedSite.identifier, subtitle: selectedSite.name })
+                    }
+                    onClose={closePopup}
                   />
                 )
               }
@@ -562,7 +721,10 @@ const CampaignPlanning = () => {
           isDatasetsLoading={loading.simulation}
           isTeamsLoading={loading.teams}
           selectedId={selectedNode?.identifier}
+          sitesByArea={treeSites}
+          selectedSiteId={selectedSite?.identifier}
           onSelect={setSelectedNode}
+          onSiteSelect={selectTreeSite}
         />
       ) : (
         <div className={styles.notice}>{t('campaignPlanning.selectInstance')}</div>
@@ -571,12 +733,16 @@ const CampaignPlanning = () => {
         <>
           <RightPanel
             node={selectedNode}
+            instanceId={instanceId}
+            areaTagValues={areaTagValues}
+            areaPopulation={selectedArea?.properties.population}
             isCollapsed={isDetailsCollapsed}
             onCollapsedChange={setIsDetailsCollapsed}
             sites={areaSites}
-            onAddSite={setSiteWizardGeometry}
             actions={actions}
-            instanceId={instanceId}
+            onAddSite={openAddSite}
+            onEditSite={openEditSite}
+            onDeleteSite={deleteSite}
           />
           <BottomTable
             rows={tableRows}
@@ -590,11 +756,13 @@ const CampaignPlanning = () => {
           />
         </>
       )}
-      {selectedNode && map && siteWizardGeometry && (
+      {selectedNode && map && siteWizard && (
         <SiteWizard
-          key={siteWizardGeometry}
+          key={siteWizard.site?.identifier ?? siteWizard.geometry}
           map={map}
-          geometry={siteWizardGeometry}
+          geometry={siteWizard.geometry}
+          site={siteWizard.site}
+          typeIds={siteWizard.typeIds}
           areaName={selectedNode.properties.name}
           catchment={catchment}
           snapGeometries={snapGeometries}
@@ -619,14 +787,14 @@ const CampaignPlanning = () => {
           onAdded={addDataset}
         />
       )}
-      {isTeamDialogOpen && planId && openLocation && (
+      {teamDialog && planId && (
         <TeamAssignDialog
           planId={planId}
-          locationId={openLocation.identifier}
-          locationName={openLocation.properties.name}
+          locationId={teamDialog.locationId}
+          subtitle={teamDialog.subtitle}
           teams={teams}
-          onDone={reloadTargetAreas}
-          onClose={() => setIsTeamDialogOpen(false)}
+          onDone={teamIds => updateLocationTeam(teamDialog.locationId, teamIds, true)}
+          onClose={() => setTeamDialog(undefined)}
         />
       )}
       {isAddRasterOpen && simulationId && (
