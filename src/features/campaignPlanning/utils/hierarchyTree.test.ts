@@ -37,6 +37,8 @@ describe('removeCustomLocations', () => {
     const [zambia] = removeCustomLocations(withSites);
     expect(zambia.children?.map(child => child.identifier)).toEqual(['ca']);
     expect(zambia.children?.[0].children).toEqual([]);
+    expect(zambia.properties.hasSites).toBe(true);
+    expect(zambia.children?.[0].properties.hasSites).toBe(true);
   });
 
   it('keeps a tree without sites the same', () => {

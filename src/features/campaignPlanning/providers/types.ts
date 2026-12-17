@@ -6,6 +6,7 @@ export interface HierarchyNodeProperties {
   parentIdentifier: string;
   childrenNumber: number;
   locationSubtype?: LocationSubtype;
+  hasSites?: boolean;
 }
 
 export interface HierarchyNode {
