@@ -494,39 +494,47 @@
   font-weight: 700;
 }
 
-.summaryTable {
-  margin-top: 6px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface-strong);
-  overflow: hidden;
+/* One block per action: the title as a plain header, then small muted labels with their values below */
+.summaryList {
+  margin-top: 4px;
 }
 
-.summaryRow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 44px 64px 64px;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 13px;
-  font-size: 11.5px;
+.summaryItem {
+  padding: 8px 2px;
 }
 
-.summaryRow + .summaryRow {
+.summaryItem + .summaryItem {
   border-top: 1px solid var(--line);
-}
-
-.summaryHead {
-  background: var(--hover-soft);
-  font-weight: 700;
-  color: var(--sub-ink);
 }
 
 .summaryAction {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
 }
 
-.summaryNumber {
-  text-align: right;
+.summaryStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 4px 0 0;
+}
+
+.summaryStat {
+  min-width: 0;
+}
+
+.summaryLabel {
+  font-size: 10.5px;
+  color: var(--muted-ink);
+}
+
+.summaryValue {
+  margin: 1px 0 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
 }

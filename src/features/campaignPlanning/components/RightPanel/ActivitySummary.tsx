@@ -25,38 +25,28 @@ const ActivitySummary = ({ actions, isSite, siteTotal, values }: Props) => {
     <div className={styles.summary}>
       <div className={styles.summaryTitle}>{t('campaignPlanning.activitySummary')}</div>
       {!isSite && (
-        <div className={styles.summaryTable} role="table">
-          <div className={`${styles.summaryRow} ${styles.summaryHead}`} role="row">
-            <span role="columnheader">{t('campaignPlanning.action')}</span>
-            <span role="columnheader" className={styles.summaryNumber}>
-              {t('campaignPlanning.countColumn')}
-            </span>
-            <span role="columnheader" className={styles.summaryNumber}>
-              {t('campaignPlanning.recurrenceColumn')}
-            </span>
-            <span role="columnheader" className={styles.summaryNumber}>
-              {t('campaignPlanning.activityCost')}
-            </span>
-          </div>
+        <div className={styles.summaryList}>
           {actions.map(action => {
             const config = action.actionTemplate?.actionTemplateConfig;
             const count = (config?.countTag && values?.[config.countTag]) || 0;
             const recurrence = config?.recurrence && config.recurrenceCountTag ? values?.[config.recurrenceCountTag] : undefined;
             const cost = config?.costTag ? values?.[config.costTag] : undefined;
+            const stats = [
+              { label: t('campaignPlanning.countColumn'), value: formatTagValue(count) },
+              { label: t('campaignPlanning.recurrenceColumn'), value: config?.recurrence ? formatTagValue(recurrence ?? 0) : '–' },
+              { label: t('campaignPlanning.activityCost'), value: formatCostValue(cost) }
+            ];
             return (
-              <div key={action.identifier} className={styles.summaryRow} role="row">
-                <span role="cell" className={styles.summaryAction} title={action.title}>
-                  {action.title}
-                </span>
-                <span role="cell" className={styles.summaryNumber}>
-                  {formatTagValue(count)}
-                </span>
-                <span role="cell" className={styles.summaryNumber}>
-                  {config?.recurrence ? formatTagValue(recurrence ?? 0) : '–'}
-                </span>
-                <span role="cell" className={styles.summaryNumber}>
-                  {formatCostValue(cost)}
-                </span>
+              <div key={action.identifier} className={styles.summaryItem}>
+                <div className={styles.summaryAction}>{action.title}</div>
+                <dl className={styles.summaryStats}>
+                  {stats.map(stat => (
+                    <div key={stat.label} className={styles.summaryStat}>
+                      <dt className={styles.summaryLabel}>{stat.label}</dt>
+                      <dd className={styles.summaryValue}>{stat.value}</dd>
+                    </div>
+                  ))}
+                </dl>
               </div>
             );
           })}
