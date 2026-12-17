@@ -13,6 +13,7 @@ import {
 import { TAG_TOTAL_ACTIVITY_COST } from '../../constants';
 import { TRANSPORT_MODES } from '../../placeholderData';
 import { Action, CostContainer, CostVariable } from '../../providers/types';
+import ActivityTotal from './ActivityTotal';
 import styles from './RightPanel.module.css';
 
 interface Props {
@@ -159,14 +160,16 @@ const ActivityTab = ({ activities, instanceId, locationId }: Props) => {
   // Submit is allowed only when every activity has a captured value and a total cost
   const canSubmit = resolved.every(item => item.captureFilled && item.totalFilled);
 
+  // The read-only total under the cards: the sum of the calculated costs, sent as is on Submit
+  const totalCost = resolved.reduce((sum, item) => (item.totalFilled ? sum + Number(item.totalValue) : sum), 0);
+
   const submit = async () => {
     if (!canSubmit || !instanceId) return;
     setIsSubmitting(true);
     try {
       // Activities whose template names a cost tag also report their calculated cost as a tag count
-      // (set per site, rolled up to the higher locations); the total is the sum of those costs
+      // (set per site, rolled up to the higher locations); the total is the one shown under the cards
       const tagged = resolved.filter(item => item.activity.actionTemplate?.actionTemplateConfig?.costTag);
-      const totalCost = tagged.reduce((sum, item) => sum + Number(item.totalValue), 0);
       // The tables and tag counts are persisted independently per activity
       await Promise.all([
         ...tagged.map(item =>
@@ -176,7 +179,17 @@ const ActivityTab = ({ activities, instanceId, locationId }: Props) => {
             instanceId
           )
         ),
-        ...(tagged.length ? [setTagCount(locationId, { tag: TAG_TOTAL_ACTIVITY_COST, count: totalCost }, instanceId)] : []),
+        setTagCount(locationId, { tag: TAG_TOTAL_ACTIVITY_COST, count: totalCost }, instanceId),
+        // An activity on the site counts as 1; a recurring one also reports the number captured
+        ...resolved.flatMap(item => {
+          const config = item.activity.actionTemplate?.actionTemplateConfig;
+          return [
+            ...(config?.countTag ? [setTagCount(locationId, { tag: config.countTag, count: 1 }, instanceId)] : []),
+            ...(config?.recurrenceCountTag && config.recurrence
+              ? [setTagCount(locationId, { tag: config.recurrenceCountTag, count: Number(item.capture) }, instanceId)]
+              : [])
+          ];
+        }),
         ...resolved.flatMap(item => [
           saveActionLocationRecaptureLimit({
             instanceIdentifier: instanceId,
@@ -302,6 +315,7 @@ const ActivityTab = ({ activities, instanceId, locationId }: Props) => {
           </div>
         );
       })}
+      <ActivityTotal value={totalCost} />
     </div>
   );
 };

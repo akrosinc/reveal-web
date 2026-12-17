@@ -314,6 +314,26 @@
   box-shadow: 0 0 0 2px var(--teal-tint);
 }
 
+/* Read-only total under the activity cards (site: the calculated costs; higher levels: the aggregate) */
+.activityTotal {
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-strong);
+}
+
+.activityTotal .editField {
+  padding: 5px 13px;
+  border-top: 0;
+}
+
+/* A card of a higher level shows its count as plain read-only text, like the value box of a site card */
+.activityValue:read-only {
+  background: var(--field);
+  color: var(--muted-ink);
+  cursor: default;
+}
+
 .transportToggle {
   composes: buttonReset from '../../styles/deck.module.css';
   display: flex;

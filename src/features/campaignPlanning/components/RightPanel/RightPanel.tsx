@@ -19,6 +19,7 @@ import { getAddableTypeIds, getSiteGroups } from '../../utils/sites';
 import { formatTagValue, toSitesAdded, toSiteTargets } from '../../utils/tagCounts';
 import ActivityTab from './ActivityTab';
 import AddActionModal from './AddActionModal';
+import AreaActivityTab from './AreaActivityTab';
 import DemographicsTab from './DemographicsTab';
 import Field from './Field';
 import PopulationModal from './PopulationModal';
@@ -38,6 +39,8 @@ interface Props {
   node: HierarchyNode;
   instanceId?: string;
   areaTagValues?: TagValues;
+  // Activity cost and count values of the area, summed over the sites below it
+  areaActivityValues?: TagValues;
   areaPopulation?: LocationFeature['properties']['population'];
   isCollapsed: boolean;
   onCollapsedChange: (isCollapsed: boolean) => void;
@@ -54,6 +57,7 @@ const RightPanel = ({
   node,
   instanceId,
   areaTagValues,
+  areaActivityValues,
   areaPopulation,
   isCollapsed,
   onCollapsedChange: setIsCollapsed,
@@ -218,14 +222,17 @@ const RightPanel = ({
               canEditCounts={canEditCounts}
             />
           )}
-          {activeTab === 'activity' && (
-            <ActivityTab
-              key={activitySiteId ?? 'none'}
-              activities={activities}
-              instanceId={instanceId}
-              locationId={activitySiteId ?? ''}
-            />
-          )}
+          {activeTab === 'activity' &&
+            (activitySiteId ? (
+              <ActivityTab
+                key={activitySiteId}
+                activities={activities}
+                instanceId={instanceId}
+                locationId={activitySiteId}
+              />
+            ) : (
+              <AreaActivityTab key={node.identifier} actions={actions} values={areaActivityValues} />
+            ))}
           {activeTab === 'demographics' && <DemographicsTab />}
         </>
       )}

@@ -22,7 +22,13 @@ import {
   updateCustomLocation,
   updateSimulationDataset
 } from '../../api';
-import { getSiteAddedTag, MAP_STYLE_DARK, MAP_STYLE_LIGHT, SITE_GEOGRAPHIC_LEVEL, AREA_TAGS } from '../../constants';
+import {
+  getSiteAddedTag,
+  MAP_STYLE_DARK,
+  MAP_STYLE_LIGHT,
+  SITE_GEOGRAPHIC_LEVEL,
+  AREA_TAGS
+} from '../../constants';
 import {
   HierarchyNode,
   InstanceListItem,
@@ -37,6 +43,7 @@ import {
   Team,
   ValueRange
 } from '../../providers/types';
+import { getActivityTagNames } from '../../utils/activityTags';
 import { getValueBounds } from '../../utils/datasets';
 import { findPath, removeCustomLocations } from '../../utils/hierarchyTree';
 import { splitRasterDatasets } from '../../utils/rasters';
@@ -47,7 +54,7 @@ import {
   toCustomLocationRequest,
   toSites
 } from '../../utils/sites';
-import { getTagValues } from '../../utils/tableValues';
+import { getMetadataTagValues, getTagValues } from '../../utils/tableValues';
 import AddDatasetDialog from '../AddDatasetDialog';
 import AddRasterDialog from '../AddRasterDialog';
 import AreaPopup from '../AreaPopup';
@@ -183,6 +190,8 @@ const CampaignPlanning = () => {
 
   // Flatten the plan's goals into the list of actions the instance supports
   const actions = useMemo(() => (plan?.goals ?? []).flatMap(goal => goal.actions ?? []), [plan]);
+  // The tags the actions' templates name for cost and count, asked for with the location data
+  const activityTagNames = useMemo(() => getActivityTagNames(actions), [actions]);
 
   const datasets = useMemo(() => simulation?.datasets ?? [], [simulation]);
   const simulationId = simulation?.identifier;
@@ -609,7 +618,7 @@ const CampaignPlanning = () => {
       parentLocationId: selectedNode.identifier,
       campaignManagementFeatures: true, includeTeamsInformation:true,
         includeLocationMetadata:true,
-      userTagNames: AREA_TAGS
+      userTagNames: [...AREA_TAGS, ...activityTagNames]
     })
       .then(res => {
         if (!isCurrent) return;
@@ -622,7 +631,7 @@ const CampaignPlanning = () => {
       isCurrent = false;
       setIsLoading('locations', false);
     };
-  }, [selectedNode, simulationId, datasetIdsKey, setIsLoading]);
+  }, [selectedNode, simulationId, datasetIdsKey, activityTagNames, setIsLoading]);
 
   const selectedArea = useMemo(
     () => locations.find(location => location.identifier === selectedNode?.identifier),
@@ -631,6 +640,11 @@ const CampaignPlanning = () => {
   const areaTagValues = useMemo(
     () => (selectedArea ? getTagValues(selectedArea.properties.metadata) : undefined),
     [selectedArea]
+  );
+  // The activity cost and count values of the selected area, summed over the sites below it
+  const areaActivityValues = useMemo(
+    () => (selectedArea ? getMetadataTagValues(selectedArea.properties.metadata, activityTagNames) : undefined),
+    [selectedArea, activityTagNames]
   );
 
   // Stable handlers, so the memoised panels don't re-render when unrelated state changes
@@ -751,6 +765,7 @@ const CampaignPlanning = () => {
             node={selectedNode}
             instanceId={instanceId}
             areaTagValues={areaTagValues}
+            areaActivityValues={areaActivityValues}
             areaPopulation={selectedArea?.properties.population}
             isCollapsed={isDetailsCollapsed}
             onCollapsedChange={setIsDetailsCollapsed}

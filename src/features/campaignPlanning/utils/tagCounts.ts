@@ -20,3 +20,7 @@ export const toSiteTargets = (values: TagValues) => toSiteCounts(values, getSite
 export const toSitesAdded = (values: TagValues) => toSiteCounts(values, getSiteAddedTag);
 
 export const formatTagValue = (value?: number) => (value === undefined ? '—' : Math.round(value).toLocaleString('en'));
+
+// Costs keep their decimals (up to two), unlike the whole-number counts above
+export const formatCostValue = (value?: number) =>
+  value === undefined ? '—' : value.toLocaleString('en', { maximumFractionDigits: 2 });

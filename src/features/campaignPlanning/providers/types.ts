@@ -220,6 +220,10 @@ export interface ActionTemplateConfig {
   costContainer?: CostContainer;
   // Entity tag that receives the action's calculated cost (e.g. "s3_activity_cost")
   costTag?: string;
+  // Entity tag that receives the number of activities captured for the action (e.g. "s3_activity_count")
+  countTag?: string;
+  // Entity tag that receives the number captured for a recurring action (e.g. "s3_activity_recurrence_count")
+  recurrenceCountTag?: string;
   recurrence?: TaskGenerationRecurrence;
 }
 
