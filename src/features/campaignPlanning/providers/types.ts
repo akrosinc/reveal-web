@@ -289,12 +289,19 @@ export interface Goal {
   actions?: Action[];
 }
 
+// Server PlanConfigTemplate section `activity_level_config`: the levels where an action can be added as an
+// activity, keyed by the full action title (a fixed server enum, e.g. "S3 — Linking immunisation services").
+// "*" means any level.
+export type ActivityLevelConfig = Record<string, string[]>;
+
 // Subset of the server's PlanResponse; goals carry their actions
 export interface Plan {
   identifier: string;
   name?: string;
   title?: string;
   goals?: Goal[];
+  // From the plan's config template; absent when the plan has no template or section
+  activityLevelConfig?: ActivityLevelConfig;
 }
 export interface CustomLocationRequest {
   parentLocationIdentifier: string;

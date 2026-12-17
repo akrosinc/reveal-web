@@ -1,5 +1,5 @@
 import { evaluate } from 'mathjs';
-import { useEffect, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BsChevronDown } from 'react-icons/bs';
 import { toast } from 'react-toastify';
@@ -19,7 +19,10 @@ import styles from './RightPanel.module.css';
 interface Props {
   activities: Action[];
   instanceId?: string;
+  // The location the activities are captured against: a site or a higher level
   locationId: string;
+  // Rendered under the activities with the total cost of this location's own activities
+  renderSummary: (ownTotal: number) => ReactNode;
 }
 
 // The cost variables defined on an action's template, in declaration order, keyed by formula token
@@ -43,7 +46,7 @@ const computeTotal = (formula: string | undefined, tokenValues: Record<string, n
   }
 };
 
-const ActivityTab = ({ activities, instanceId, locationId }: Props) => {
+const ActivityTab = ({ activities, instanceId, locationId, renderSummary }: Props) => {
   const { t } = useTranslation();
   const [isSubmitting, setIsSubmitting] = useState(false);
   // Transport/cost sections collapsed by id; expanded by default
@@ -117,7 +120,12 @@ const ActivityTab = ({ activities, instanceId, locationId }: Props) => {
   const setTotal = (id: string, value: string) => setTotalOverride(current => ({ ...current, [id]: value }));
 
   if (!activities.length) {
-    return <div className={styles.emptyActivities}>{t('campaignPlanning.noActivitiesAdded')}</div>;
+    return (
+      <div className={styles.activityScroll}>
+        <div className={styles.emptyActivities}>{t('campaignPlanning.noActivitiesAdded')}</div>
+        {renderSummary(0)}
+      </div>
+    );
   }
 
   // Resolve each activity's current cost fields, computed total and capture value in one place
@@ -315,7 +323,12 @@ const ActivityTab = ({ activities, instanceId, locationId }: Props) => {
           </div>
         );
       })}
-      <ActivityTotal value={totalCost} />
+      <ActivityTotal
+        id="campaign-planning-activity-total-cost"
+        label={t('campaignPlanning.activitiesTotal')}
+        value={totalCost}
+      />
+      {renderSummary(totalCost)}
     </div>
   );
 };

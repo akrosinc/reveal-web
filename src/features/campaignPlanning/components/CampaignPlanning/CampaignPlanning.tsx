@@ -768,6 +768,7 @@ const CampaignPlanning = () => {
             sites={areaSites}
             activeSite={selectedActiveSite}
             actions={actions}
+            activityLevelConfig={plan?.activityLevelConfig}
             onAddSite={openAddSite}
             onEditSite={openEditSite}
             onDeleteSite={deleteSite}

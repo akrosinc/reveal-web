@@ -13,13 +13,22 @@ import {
   TAG_ZONES
 } from '../../constants';
 import { useTagCounts } from '../../hooks/useTagCounts';
-import { Action, HierarchyNode, LocationFeature, Site, SiteGeometry, TagValues } from '../../providers/types';
+import {
+  Action,
+  ActivityLevelConfig,
+  HierarchyNode,
+  LocationFeature,
+  Site,
+  SiteGeometry,
+  TagValues
+} from '../../providers/types';
 import { getPopulationTotal } from '../../utils/population';
+import { getAllowedActions } from '../../utils/activityLevels';
 import { getAddableTypeIds, getSiteGroups } from '../../utils/sites';
 import { formatTagValue, toSitesAdded, toSiteTargets } from '../../utils/tagCounts';
 import ActivityTab from './ActivityTab';
 import AddActionModal from './AddActionModal';
-import AreaActivityTab from './AreaActivityTab';
+import ActivitySummary from './ActivitySummary';
 import DemographicsTab from './DemographicsTab';
 import Field from './Field';
 import PopulationModal from './PopulationModal';
@@ -48,6 +57,8 @@ interface Props {
   // The site picked in the tree; activities are captured against it
   activeSite?: Site;
   actions: Action[];
+  // Levels where each action can be added (plan config template); without it actions are site only
+  activityLevelConfig?: ActivityLevelConfig;
   onAddSite: (geometry: SiteGeometry, typeIds: string[]) => void;
   onEditSite: (site: Site) => void;
   onDeleteSite: (identifier: string) => Promise<void>;
@@ -65,6 +76,7 @@ const RightPanel = ({
   activeSite,
   onAddSite,
   actions,
+  activityLevelConfig,
   onEditSite,
   onDeleteSite
 }: Props) => {
@@ -76,15 +88,21 @@ const RightPanel = ({
   const [isZonesSchoolsOpen, setIsZonesSchoolsOpen] = useState(false);
   // Activities the user has added per area, from the add-action modal
   const [activitiesByArea, setActivitiesByArea] = useState<Record<string, Action[]>>({});
-  // Activities belong to a site: the subject is the site picked in the tree, never the area
+  // The subject of the activities is the site picked in the tree, else the selected area
   const activitySiteId = activeSite?.identifier;
-  const activities = (activitySiteId && activitiesByArea[activitySiteId]) || [];
+  const activityLocationId = activitySiteId ?? node.identifier;
+  const activityLevel = activeSite ? SITE_BOUNDARY_LEVEL : node.properties.geographicLevel ?? '';
+  // Only the actions the plan config allows at this level can be added
+  const allowedActions = useMemo(
+    () => getAllowedActions(actions, activityLevel, activityLevelConfig),
+    [actions, activityLevel, activityLevelConfig]
+  );
+  const activities = activitiesByArea[activityLocationId] || [];
   const addActivity = (action: Action) => {
-    if (!activitySiteId) return;
     setActivitiesByArea(current => {
-      const existing = current[activitySiteId] ?? [];
+      const existing = current[activityLocationId] ?? [];
       if (existing.some(item => item.identifier === action.identifier)) return current;
-      return { ...current, [activitySiteId]: [...existing, action] };
+      return { ...current, [activityLocationId]: [...existing, action] };
     });
   };
   // Picking a site in the tree opens its activities
@@ -95,7 +113,7 @@ const RightPanel = ({
   // On entry, surface the activities already captured for this instance+location so they render
   // (ActivityTab only shows activities present in this list). Saved actions are resolved from the
   // instance's actions, and merged with any the user has added in this session.
-  const areaId = activitySiteId;
+  const areaId = activityLocationId;
   useEffect(() => {
     if (!instanceId || !areaId || !actions.length) return;
     let isCurrent = true;
@@ -199,7 +217,7 @@ const RightPanel = ({
                 </button>
               ))}
             </div>
-            {activitySiteId && activeTab === 'activity' && (
+            {allowedActions.length > 0 && activeTab === 'activity' && (
               <button
                 type="button"
                 id="campaign-planning-add-action-button"
@@ -222,17 +240,22 @@ const RightPanel = ({
               canEditCounts={canEditCounts}
             />
           )}
-          {activeTab === 'activity' &&
-            (activitySiteId ? (
-              <ActivityTab
-                key={activitySiteId}
-                activities={activities}
-                instanceId={instanceId}
-                locationId={activitySiteId}
-              />
-            ) : (
-              <AreaActivityTab key={node.identifier} actions={actions} values={areaActivityValues} />
-            ))}
+          {activeTab === 'activity' && (
+            <ActivityTab
+              key={activityLocationId}
+              activities={activities}
+              instanceId={instanceId}
+              locationId={activityLocationId}
+              renderSummary={ownTotal => (
+                <ActivitySummary
+                  actions={actions}
+                  isSite={!!activeSite}
+                  siteTotal={ownTotal}
+                  values={areaActivityValues}
+                />
+              )}
+            />
+          )}
           {activeTab === 'demographics' && <DemographicsTab />}
         </>
       )}
@@ -240,7 +263,7 @@ const RightPanel = ({
       {isAddActionOpen && (
         <AddActionModal
           name={activeSite?.name ?? name}
-          actions={actions}
+          actions={allowedActions}
           addedIds={activities.map(activity => activity.identifier)}
           onAdd={addActivity}
           onClose={() => setIsAddActionOpen(false)}
