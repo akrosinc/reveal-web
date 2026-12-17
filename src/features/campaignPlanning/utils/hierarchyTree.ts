@@ -18,11 +18,16 @@ export const filterHierarchy = (nodes: HierarchyNode[], searchTerm: string): Hie
   return filter(nodes);
 };
 
-/** Drops custom locations (sites and their points), so only real areas can be selected. */
+/** Drops custom locations (sites and their points), so only real areas can be selected; their area gets `hasSites`. */
 export const removeCustomLocations = (nodes: HierarchyNode[]): HierarchyNode[] =>
   nodes
     .filter(node => !node.properties.locationSubtype)
-    .map(node => (node.children ? { ...node, children: removeCustomLocations(node.children) } : node));
+    .map(node => {
+      if (!node.children) return node;
+      const children = removeCustomLocations(node.children);
+      const hasSites = node.children.some(child => child.properties.locationSubtype);
+      return hasSites ? { ...node, properties: { ...node.properties, hasSites }, children } : { ...node, children };
+    });
 
 /** Returns the nodes from the root down to the node with the given id, or [] if it isn't in the tree. */
 export const findPath = (nodes: HierarchyNode[], id: string): HierarchyNode[] => {

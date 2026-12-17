@@ -70,8 +70,10 @@ const HierarchyTree = ({
 
   const renderNodes = (items: HierarchyNode[]): JSX.Element[] =>
     items.map(node => {
-      const sites = sitesByArea[node.identifier] ?? NO_SITES;
-      const hasChildren = !!node.children?.length || !!sites.length;
+      const loadedSites = sitesByArea[node.identifier];
+      const sites = node.identifier === selectedId ? loadedSites ?? NO_SITES : NO_SITES;
+      const hasSites = loadedSites ? !!loadedSites.length : !!node.properties.hasSites;
+      const hasChildren = !!node.children?.length || hasSites;
       const isOpen = hasChildren && (expandAll || expandedIds.has(node.identifier));
       return (
         <div key={node.identifier}>
@@ -95,7 +97,7 @@ const HierarchyTree = ({
                 aria-label={t(isOpen ? 'campaignPlanning.collapseArea' : 'campaignPlanning.expandArea', {
                   name: node.properties.name
                 })}
-                onClick={() => toggle(node.identifier)}
+                onClick={() => (node.children?.length || sites.length ? toggle(node.identifier) : clickHandler(node))}
               >
                 <BsChevronRight className={isOpen ? styles.open : undefined} />
               </button>

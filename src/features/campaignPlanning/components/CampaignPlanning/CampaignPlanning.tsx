@@ -247,10 +247,6 @@ const CampaignPlanning = () => {
   const [siteWizard, setSiteWizard] = useState<{ geometry: SiteGeometry; site?: Site; typeIds?: string[] }>();
   const selectedId = selectedNode?.identifier;
   const areaSites = useMemo(() => (selectedId ? sitesByArea[selectedId] ?? [] : []), [sitesByArea, selectedId]);
-  const treeSites = useMemo(
-    () => (selectedId && sitesByArea[selectedId] ? { [selectedId]: sitesByArea[selectedId] } : {}),
-    [sitesByArea, selectedId]
-  );
   const mapSites = useMemo(
     () => areaSites.filter(site => site.identifier !== siteWizard?.site?.identifier),
     [areaSites, siteWizard]
@@ -702,7 +698,7 @@ const CampaignPlanning = () => {
           isDatasetsLoading={loading.simulation}
           isTeamsLoading={loading.teams}
           selectedId={selectedNode?.identifier}
-          sitesByArea={treeSites}
+          sitesByArea={sitesByArea}
           selectedSiteId={selectedSite?.identifier}
           onSelect={setSelectedNode}
           onSiteSelect={selectTreeSite}
