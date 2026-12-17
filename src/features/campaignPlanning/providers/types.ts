@@ -218,6 +218,8 @@ export interface CostContainer {
 // Server ActionTemplateConfig (stored in the template's JSONB column)
 export interface ActionTemplateConfig {
   costContainer?: CostContainer;
+  // Entity tag that receives the action's calculated cost (e.g. "s3_activity_cost")
+  costTag?: string;
   recurrence?: TaskGenerationRecurrence;
 }
 

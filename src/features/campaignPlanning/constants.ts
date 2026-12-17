@@ -41,6 +41,9 @@ export const TAG_ZONES = 'zones_count';
 
 export const TAG_SCHOOLS = 'schools_count';
 
+// Sum of a site's activity costs; each activity's own tag comes from its action template (costTag)
+export const TAG_TOTAL_ACTIVITY_COST = 'total_activity_cost';
+
 export const SITE_COLOR = '#087f95';
 
 export const SITE_TYPES: SiteType[] = [

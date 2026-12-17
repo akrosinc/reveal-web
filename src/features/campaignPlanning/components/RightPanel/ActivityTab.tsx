@@ -7,8 +7,10 @@ import {
   getCostsByInstanceAndLocation,
   getRecaptureLimitsByInstanceAndLocation,
   saveActionLocationRecaptureLimit,
-  saveCostByLocation
+  saveCostByLocation,
+  setTagCount
 } from '../../api';
+import { TAG_TOTAL_ACTIVITY_COST } from '../../constants';
 import { TRANSPORT_MODES } from '../../placeholderData';
 import { Action, CostContainer, CostVariable } from '../../providers/types';
 import styles from './RightPanel.module.css';
@@ -161,9 +163,21 @@ const ActivityTab = ({ activities, instanceId, locationId }: Props) => {
     if (!canSubmit || !instanceId) return;
     setIsSubmitting(true);
     try {
-      // The two tables are persisted independently per activity
-      await Promise.all(
-        resolved.flatMap(item => [
+      // Activities whose template names a cost tag also report their calculated cost as a tag count
+      // (set per site, rolled up to the higher locations); the total is the sum of those costs
+      const tagged = resolved.filter(item => item.activity.actionTemplate?.actionTemplateConfig?.costTag);
+      const totalCost = tagged.reduce((sum, item) => sum + Number(item.totalValue), 0);
+      // The tables and tag counts are persisted independently per activity
+      await Promise.all([
+        ...tagged.map(item =>
+          setTagCount(
+            locationId,
+            { tag: item.activity.actionTemplate?.actionTemplateConfig?.costTag as string, count: Number(item.totalValue) },
+            instanceId
+          )
+        ),
+        ...(tagged.length ? [setTagCount(locationId, { tag: TAG_TOTAL_ACTIVITY_COST, count: totalCost }, instanceId)] : []),
+        ...resolved.flatMap(item => [
           saveActionLocationRecaptureLimit({
             instanceIdentifier: instanceId,
             locationIdentifier: locationId,
@@ -178,7 +192,7 @@ const ActivityTab = ({ activities, instanceId, locationId }: Props) => {
             calculatedValue: Number(item.totalValue)
           })
         ])
-      );
+      ]);
       toast.success(t('campaignPlanning.activitiesSaved'));
     } catch (err) {
       toast.error(String(err));
