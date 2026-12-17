@@ -390,6 +390,8 @@ const CampaignPlanning = () => {
   const openSitePopup = useCallback(
     (id: string, lngLat: [number, number]) => {
       if (siteWizard || !selectedId) return;
+      // Same as picking the site in the tree: the right panel follows it
+      setActiveSite({ areaId: selectedId, id });
       setOpenArea(undefined);
       setOpenSite({ areaId: selectedId, id, lngLat });
     },
