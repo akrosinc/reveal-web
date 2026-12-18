@@ -6,8 +6,17 @@ import RolesSelection from './components/RolesSelection';
 import DatasetsSelection from './components/DatasetsSelection';
 import TeamStats from './components/TeamStats';
 import MembersSelection from './components/MembersSelection';
+import DevicePermissionsSelection from './components/DevicePermissionsSelection';
 import { toast } from 'react-toastify';
-import { createGroup, getGroupByIdentifier, updateGroup, GroupMember, GroupDataset, GroupRole } from './api';
+import {
+    createGroup,
+    getGroupByIdentifier,
+    updateGroup,
+    GroupMember,
+    GroupDataset,
+    GroupRole,
+    DEVICE_PERMISSION_CREATE_TASK
+} from './api';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
@@ -49,6 +58,8 @@ const CreateGroup: React.FC<CreateGroupProps> = ({ onCancel, onSave, identifier 
     const [selectedRoles, setSelectedRoles] = useState<string[]>([]);
     const [selectedDatasets, setSelectedDatasets] = useState<string[]>([]);
     const [selectedComplexTags, setSelectedComplexTags] = useState<number[]>([]);
+    // Team only: action titles the team may create tasks for on the device (permission CREATE_TASK)
+    const [createTaskActions, setCreateTaskActions] = useState<string[]>([]);
 
     // Loading state for fetching data
     const [isLoadingData, setIsLoadingData] = useState(!!identifier);
@@ -78,6 +89,9 @@ const CreateGroup: React.FC<CreateGroupProps> = ({ onCancel, onSave, identifier 
                     if (groupRes.roles) {
                         setSelectedRoles(groupRes.roles.map((r: GroupRole) => r.identifier));
                     }
+                    setCreateTaskActions(
+                        groupRes.devicePermissions?.find(p => p.permission === DEVICE_PERMISSION_CREATE_TASK)?.actions ?? []
+                    );
                     if (groupRes.complexTags) {
                         setSelectedComplexTags(groupRes.complexTags.map(t => t.id));
                     } else if (groupRes.complexTagIdentifiers) {
@@ -150,7 +164,8 @@ const CreateGroup: React.FC<CreateGroupProps> = ({ onCancel, onSave, identifier 
                 complexTagIdentifiers: selectedComplexTags || []
             } : {
                 areasIdentifiers: selectedAreas || [],
-                membersIdentifiers: assignedMembers || []
+                membersIdentifiers: assignedMembers || [],
+                devicePermissions: [{ permission: DEVICE_PERMISSION_CREATE_TASK, actions: createTaskActions }]
             }),
         };
 
@@ -180,6 +195,7 @@ const CreateGroup: React.FC<CreateGroupProps> = ({ onCancel, onSave, identifier 
         selectedDatasets,
         selectedComplexTags,
         assignedMembers,
+        createTaskActions,
         onSave,
         identifier
     ]);
@@ -193,6 +209,7 @@ const CreateGroup: React.FC<CreateGroupProps> = ({ onCancel, onSave, identifier 
         setSelectedRoles([]);
         setSelectedDatasets([])
         setSelectedComplexTags([])
+        setCreateTaskActions([])
         if (submitted) setErrors({}); // reset errors on mode switch
     }, [submitted]);
 
@@ -308,6 +325,11 @@ const CreateGroup: React.FC<CreateGroupProps> = ({ onCancel, onSave, identifier 
                         ) : (
                             <Col md={4} xs={12}>
                                 {readOnlyMode ? <TeamStats /> : <></>}
+                                <DevicePermissionsSelection
+                                    createTaskActions={createTaskActions}
+                                    onCreateTaskActionsChange={setCreateTaskActions}
+                                    disabled={readOnlyMode}
+                                />
                             </Col>
                         )}
                     </Row>

@@ -226,6 +226,10 @@ export interface ActionTemplateConfig {
   // Entity tag that receives the number captured for a recurring action (e.g. "s3_activity_recurrence_count")
   recurrenceCountTag?: string;
   recurrence?: TaskGenerationRecurrence;
+  // false = the server schedule does not generate tasks for the action (users create them on the device); missing = true
+  scheduleGeneration?: boolean;
+  // true = tasks of the action can never be created on the device; missing = false
+  blockDeviceCreation?: boolean;
 }
 
 // Server ActionTemplateResponse

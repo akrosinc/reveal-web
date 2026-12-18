@@ -36,12 +36,21 @@ export interface GroupArea {
   children?: GroupArea[];
 }
 
+// What the device of a team member may do. permission = CREATE_TASK; actions = action titles it applies to.
+export interface DevicePermission {
+  permission: string;
+  actions: string[];
+}
+
+export const DEVICE_PERMISSION_CREATE_TASK = 'CREATE_TASK';
+
 export interface GroupModel {
   identifier: string;
   name: string;
   type: string;
   active: boolean;
   members?: GroupMember[];
+  devicePermissions?: DevicePermission[];
   datasets?: GroupDataset[];
   roles?: GroupRole[];
   areas?: GroupArea[];
@@ -61,6 +70,7 @@ export interface CreateGroupPayload {
   datasetsIdentifiers: string[];
   membersIdentifiers: string[];
   complexTagIdentifiers: number[];
+  devicePermissions?: DevicePermission[];
 }
 
 export interface AssignedUserModel {
