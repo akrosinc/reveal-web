@@ -12,7 +12,6 @@ interface Props {
   location: LocationFeature;
   assignedTeams: LocationTeam[];
   datasets: SimulationDataset[];
-  isAssigned: boolean;
   hasTeams: boolean;
   isSavingTeam: boolean;
   onAssignTeam: () => void;
@@ -24,7 +23,6 @@ const AreaPopup = ({
   location,
   assignedTeams,
   datasets,
-  isAssigned,
   hasTeams,
   isSavingTeam,
   onAssignTeam,
@@ -83,13 +81,13 @@ const AreaPopup = ({
 
       <PopupTeams
         assignedTeams={assignedTeams}
-        canUnassign={isAssigned && canAssignTeam}
+        canUnassign={canAssignTeam}
         isSaving={isSavingTeam}
         onUnassign={onUnassignTeam}
       />
 
       <div className={styles.actions}>
-        {isAssigned && hasTeams && canAssignTeam && (
+        {hasTeams && canAssignTeam && (
           <button type="button" id="campaign-planning-assign-team" className={styles.primary} onClick={onAssignTeam}>
             {t('campaignPlanning.assignToTeam')}
           </button>

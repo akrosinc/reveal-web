@@ -70,10 +70,18 @@ export const getTeamLocations = async (teamId: string, planId: string): Promise<
   return data;
 };
 
-export const assignLocationsToTeam = async (teamId: string, locationIds: string[], planId: string): Promise<void> => {
+// locationActions (optional): location id to the action ids the team is assigned for there; the server then limits the
+// team's tasks at that location to those actions (no list means all actions)
+export const assignLocationsToTeam = async (
+  teamId: string,
+  locationIds: string[],
+  planId: string,
+  locationActions?: Record<string, string[]>
+): Promise<void> => {
   await api.post(`plan/assignLocationsToTeam/${planId}`, {
     organizationIdentifier: teamId,
-    locationIdentifiers: locationIds
+    locationIdentifiers: locationIds,
+    ...(locationActions ? { locationActions } : {})
   });
 };
 

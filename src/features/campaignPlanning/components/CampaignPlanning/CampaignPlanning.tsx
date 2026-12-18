@@ -26,6 +26,7 @@ import {
   getSiteAddedTag,
   MAP_STYLE_DARK,
   MAP_STYLE_LIGHT,
+  SITE_BOUNDARY_LEVEL,
   SITE_GEOGRAPHIC_LEVEL,
   AREA_TAGS
 } from '../../constants';
@@ -43,6 +44,7 @@ import {
   Team,
   ValueRange
 } from '../../providers/types';
+import { getAssignableActions } from '../../utils/activityLevels';
 import { getActivityTagNames } from '../../utils/activityTags';
 import { getValueBounds } from '../../utils/datasets';
 import { findPath, removeCustomLocations } from '../../utils/hierarchyTree';
@@ -83,6 +85,8 @@ const CampaignPlanning = () => {
   const instanceId = viewedInstance ? viewedInstance.identifier : contextInstanceId;
   const planId = viewedInstance ? viewedInstance.planIdentifier : contextPlanId;
   const [hierarchy, setHierarchy] = useState<HierarchyNode[]>([]);
+  // The hierarchy's levels from the top down; tells which levels lie below the one a team is assigned on
+  const [nodeOrder, setNodeOrder] = useState<string[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
   const [selectedNode, setSelectedNode] = useState<HierarchyNode>();
   const [simulation, setSimulation] = useState<PlanSimulation>();
@@ -143,12 +147,17 @@ const CampaignPlanning = () => {
     // The previous instance's areas, teams and selected area don't belong to a newly switched one
     setSelectedNode(undefined);
     setHierarchy([]);
+    setNodeOrder([]);
     setTeams([]);
     if (!instanceId) return;
     let isCurrent = true;
     setIsLoading('hierarchy', true);
     getInstanceHierarchy(instanceId)
-      .then(res => isCurrent && setHierarchy(removeCustomLocations(res.geoTree ?? [])))
+      .then(res => {
+        if (!isCurrent) return;
+        setHierarchy(removeCustomLocations(res.geoTree ?? []));
+        setNodeOrder(res.nodeOrder ?? []);
+      })
       .catch(err => isCurrent && toast.error(err))
       .finally(() => isCurrent && setIsLoading('hierarchy', false));
     setIsLoading('teams', true);
@@ -372,7 +381,7 @@ const CampaignPlanning = () => {
   useEffect(() => setSiteWizard(undefined), [selectedId]);
   const [openArea, setOpenArea] = useState<{ id: string; lngLat: [number, number] }>();
   const [openSite, setOpenSite] = useState<{ areaId: string; id: string; lngLat: [number, number] }>();
-  const [teamDialog, setTeamDialog] = useState<{ locationId: string; subtitle: string }>();
+  const [teamDialog, setTeamDialog] = useState<{ locationId: string; subtitle: string; level: string }>();
   const [isSavingTeam, setIsSavingTeam] = useState(false);
   const [locationTeams, setLocationTeams] = useState<Record<string, LocationTeam[]>>({});
   const openLocation = useMemo(
@@ -677,14 +686,14 @@ const CampaignPlanning = () => {
                     location={openLocation}
                     assignedTeams={locationTeams[openLocation.identifier] ?? []}
                     datasets={datasets}
-                    isAssigned={!!openLocation.properties.assigned}
                     hasTeams={!!teams.length}
                     isSavingTeam={isSavingTeam}
                     onUnassignTeam={teamId => unassignTeam(openLocation.identifier, teamId)}
                     onAssignTeam={() =>
                       setTeamDialog({
                         locationId: openLocation.identifier,
-                        subtitle: t('campaignPlanning.catchment', { name: openLocation.properties.name })
+                        subtitle: t('campaignPlanning.catchment', { name: openLocation.properties.name }),
+                        level: openLocation.properties.geographicLevel ?? ''
                       })
                     }
                     onClose={closePopup}
@@ -702,7 +711,11 @@ const CampaignPlanning = () => {
                     isSavingTeam={isSavingTeam}
                     onUnassignTeam={teamId => unassignTeam(selectedSite.identifier, teamId)}
                     onAssignTeam={() =>
-                      setTeamDialog({ locationId: selectedSite.identifier, subtitle: selectedSite.name })
+                      setTeamDialog({
+                        locationId: selectedSite.identifier,
+                        subtitle: selectedSite.name,
+                        level: SITE_BOUNDARY_LEVEL
+                      })
                     }
                     onClose={closePopup}
                   />
@@ -822,6 +835,7 @@ const CampaignPlanning = () => {
           locationId={teamDialog.locationId}
           subtitle={teamDialog.subtitle}
           teams={teams}
+          actions={getAssignableActions(actions, teamDialog.level, nodeOrder, plan?.activityLevelConfig)}
           onDone={teamIds => updateLocationTeam(teamDialog.locationId, teamIds, true)}
           onClose={() => setTeamDialog(undefined)}
         />

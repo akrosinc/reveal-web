@@ -1,4 +1,4 @@
-import { SITE_BOUNDARY_LEVEL } from '../constants';
+import { SITE_BOUNDARY_LEVEL, SITE_POINT_LEVEL } from '../constants';
 import { Action, ActivityLevelConfig } from '../providers/types';
 
 const ANY_LEVEL = '*';
@@ -21,3 +21,33 @@ export const isActionAllowedAtLevel = (action: Action, level: string, config?: A
 
 export const getAllowedActions = (actions: Action[], level: string, config?: ActivityLevelConfig): Action[] =>
   actions.filter(action => isActionAllowedAtLevel(action, level, config));
+
+const SITE_LEVELS_BELOW_CATCHMENT = [SITE_BOUNDARY_LEVEL, SITE_POINT_LEVEL];
+
+// The level and every level below it. The plan hierarchy's node order ends at the catchment; sites and their points hang
+// below it, so they are added after it.
+export const getLevelsAtOrBelow = (level: string, nodeOrder: string[]): string[] => {
+  const current = level.trim().toLowerCase();
+  const order = [
+    ...nodeOrder.map(name => name.trim().toLowerCase()).filter(name => !SITE_LEVELS_BELOW_CATCHMENT.includes(name)),
+    ...SITE_LEVELS_BELOW_CATCHMENT
+  ];
+  const index = order.indexOf(current);
+  return index === -1 ? [current] : order.slice(index);
+};
+
+// The actions a team can be assigned for at a level: those that can exist there as an activity or on any level below it.
+// Without a config nothing narrows the list, so every action is offered.
+export const getAssignableActions = (
+  actions: Action[],
+  level: string,
+  nodeOrder: string[],
+  config?: ActivityLevelConfig
+): Action[] => {
+  if (!config) return actions;
+  const levels = getLevelsAtOrBelow(level, nodeOrder);
+  return actions.filter(action => {
+    const allowed = getAllowedLevels(action, config);
+    return !!allowed && (allowed.includes(ANY_LEVEL) || levels.some(item => allowed.includes(item)));
+  });
+};
