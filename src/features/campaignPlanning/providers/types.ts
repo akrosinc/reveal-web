@@ -228,8 +228,8 @@ export interface ActionTemplateConfig {
   recurrence?: TaskGenerationRecurrence;
   // false = the server schedule does not generate tasks for the action (users create them on the device); missing = true
   scheduleGeneration?: boolean;
-  // true = tasks of the action can never be created on the device; missing = false
-  blockDeviceCreation?: boolean;
+  // true = a team can be given the CREATE_TASK device permission for the action; missing = false
+  allowDeviceCreation?: boolean;
 }
 
 // Server ActionTemplateResponse

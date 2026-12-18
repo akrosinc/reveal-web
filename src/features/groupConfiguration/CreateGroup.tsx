@@ -325,11 +325,6 @@ const CreateGroup: React.FC<CreateGroupProps> = ({ onCancel, onSave, identifier 
                         ) : (
                             <Col md={4} xs={12}>
                                 {readOnlyMode ? <TeamStats /> : <></>}
-                                <DevicePermissionsSelection
-                                    createTaskActions={createTaskActions}
-                                    onCreateTaskActionsChange={setCreateTaskActions}
-                                    disabled={readOnlyMode}
-                                />
                             </Col>
                         )}
                     </Row>
@@ -346,6 +341,18 @@ const CreateGroup: React.FC<CreateGroupProps> = ({ onCancel, onSave, identifier 
                             />
                         </Col>
                     </Row>
+
+                    {isTeam && (
+                        <Row className="mb-4 g-4">
+                            <Col md={12}>
+                                <DevicePermissionsSelection
+                                    createTaskActions={createTaskActions}
+                                    onCreateTaskActionsChange={setCreateTaskActions}
+                                    disabled={readOnlyMode}
+                                />
+                            </Col>
+                        </Row>
+                    )}
 
                     <hr className="my-4" />
 

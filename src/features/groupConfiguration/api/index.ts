@@ -172,6 +172,17 @@ export const assignLocationToGroup = async (requestBody: { organizationIdentifie
   return data;
 };
 
+// An action of the plans of the selected instance. allowDeviceCreation = its template allows creating its tasks on the device.
+export interface DevicePermissionAction {
+  title: string;
+  allowDeviceCreation: boolean;
+}
+
+export const getDevicePermissionActions = async (): Promise<DevicePermissionAction[]> => {
+  const response = await api.get<DevicePermissionAction[]>(`${GROUP_MANAGEMENT}/device-permission/actions`);
+  return response.data;
+};
+
 export const getGroupByIdentifier = async (identifier: string): Promise<GroupModel> => {
   const response = await api.get<GroupModel>(`${GROUP_MANAGEMENT}/${identifier}`);
   return response.data;

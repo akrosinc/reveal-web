@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Card, Form } from 'react-bootstrap';
 import Select, { MultiValue } from 'react-select';
-import { getActionTitles } from '../../plan/api';
+import { getDevicePermissionActions } from '../api';
 
 interface Option {
   value: string;
@@ -20,12 +20,14 @@ const DevicePermissionsSelection: React.FC<Props> = ({ createTaskActions, onCrea
   const [actionTitles, setActionTitles] = useState<string[]>([]);
 
   useEffect(() => {
-    getActionTitles()
-      .then(setActionTitles)
+    getDevicePermissionActions()
+      // only actions whose template allows creating tasks on the device are offered
+      .then(actions => setActionTitles(actions.filter(action => action.allowDeviceCreation).map(action => action.title)))
       .catch(() => setActionTitles([]));
   }, []);
 
-  // Titles already saved stay selectable even if the list has not loaded or no longer has them
+  // Only the actions of the plans of this instance are offered. Titles already saved stay in the list so they can be
+  // seen and removed, even if the plan no longer has them.
   const options = useMemo<Option[]>(
     () => Array.from(new Set([...actionTitles, ...createTaskActions])).map(title => ({ value: title, label: title })),
     [actionTitles, createTaskActions]
