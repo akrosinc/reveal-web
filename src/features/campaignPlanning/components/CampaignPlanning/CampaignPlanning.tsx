@@ -460,7 +460,8 @@ const CampaignPlanning = () => {
   const updateLocationTeam = useCallback(
     (locationId: string, teamIds: string[], isAssigned: boolean) => {
       setLocationTeams(current => {
-        const others = (current[locationId] ?? []).filter(item => !teamIds.includes(item.identifier));
+        // Inherited entries ("via" an ancestor) stay: they come from the ancestor's assignment, not this location's
+        const others = (current[locationId] ?? []).filter(item => item.via || !teamIds.includes(item.identifier));
         const added = isAssigned ? teams.filter(team => teamIds.includes(team.identifier)) : [];
         return { ...current, [locationId]: [...others, ...added] };
       });
@@ -627,7 +628,22 @@ const CampaignPlanning = () => {
     })
       .then(res => {
         if (!isCurrent) return;
-        setLocationTeams(Object.fromEntries(res.map(location => [location.identifier, location.teams ?? []])));
+        // Teams with an assignment row on the location, plus the teams assigned on an ancestor (shown as "via")
+        setLocationTeams(
+          Object.fromEntries(
+            res.map(location => [
+              location.identifier,
+              [
+                ...(location.teams ?? []),
+                ...(location.inheritedTeams ?? []).map(team => ({
+                  identifier: team.identifier,
+                  name: team.name,
+                  via: team.viaLocationName
+                }))
+              ]
+            ])
+          )
+        );
         setLocations(removeSiteLocations(res));
       })
       .catch(err => isCurrent && toast.error(err))

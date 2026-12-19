@@ -635,6 +635,8 @@
     "teamMembersCount_other": "{{count}} members",
     "assigned": "Assigned",
     "team": "Team",
+    "teamVia": "Team via {{name}}",
+    "teamsBelow": "Teams below",
     "unassigned": "Unassigned",
     "assign": "Assign",
     "unassign": "Unassign",

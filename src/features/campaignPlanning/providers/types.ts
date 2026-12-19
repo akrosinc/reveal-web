@@ -62,6 +62,7 @@ export interface LocationFeature {
   };
   ancestry: string[];
   teams?: LocationTeam[];
+  inheritedTeams?: InheritedTeam[];
 }
 
 export interface LocationPopulation {
@@ -81,6 +82,19 @@ export interface PopulationAgeGroup {
 export interface LocationTeam {
   identifier: string;
   name: string;
+  // From the server's teams of a location: true = assigned on this location, false = assigned on an ancestor or a
+  // descendant (missing on teams added in this session = assigned here)
+  selected?: boolean;
+  // Set on teams inherited from an ancestor: the name of the location where the team is assigned
+  via?: string;
+}
+
+// Server InheritedTeamResponse: a team assigned (selected) on an ancestor of the location
+export interface InheritedTeam {
+  identifier: string;
+  name: string;
+  viaLocationIdentifier: string;
+  viaLocationName: string;
 }
 
 // One dataset = one tag (e.g. "asthma-min"), so it gives one value per location
