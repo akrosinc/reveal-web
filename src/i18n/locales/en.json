@@ -539,6 +539,10 @@
     "confirmButton": "Confirm and save",
     "cancelButton": "Cancel",
     "confirmDefault": "{activity}: {creation}. Each task closes after {recaptureLimit} captures. Estimated monthly cost {monthlyCost}.",
+    "confirmDefaultTarget": "{activity}: {creation}. Target: {taskTarget} tasks per {recurrence}; each task closes after {recaptureLimit} capture(s). Estimated monthly cost {monthlyCost}.",
+    "capturesPerTask": "Captures per task",
+    "tasksPer": "Tasks per {{period}}",
+    "tasksInTotal": "Tasks in total",
     "creation": {
       "WILL_CREATE_RECURRING": "a task is created now for this {recurrence} ({windowStart} to {windowEnd}), then one every {recurrence} by the schedule",
       "WILL_CREATE_ONCE": "one task is created now",

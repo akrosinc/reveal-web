@@ -240,6 +240,14 @@ export interface ActionTemplateConfig {
   recurrenceCountTag?: string;
   // true = the task of the current window is created when the activity is submitted; missing = false
   createUponSubmission?: boolean;
+  // false = the recapture limit (captures per task) is greyed out and saved as 1; missing = true
+  recaptureLimitEnabled?: boolean;
+  // true = a task target (tasks per period) is entered and saved separately; missing = false
+  taskTargetEnabled?: boolean;
+  // Entity tag that receives the task target (e.g. "s4_activity_task_target")
+  taskTargetTag?: string;
+  // Labels of the two counts per locale, e.g. { en: { recaptureLimit: 'Visits per task', taskTarget: 'Supervisions per month' } }
+  countLabels?: Record<string, { recaptureLimit?: string; taskTarget?: string }>;
   // Confirmation text per locale (e.g. { en: '...' }) with placeholders, see ActivityConfirmDialog
   confirmationTemplate?: Record<string, string>;
   recurrence?: TaskGenerationRecurrence;
@@ -281,6 +289,18 @@ export interface CostByLocationResponse {
   actionIdentifier?: string;
   costContainer?: CostContainer;
   calculatedValue?: number;
+}
+
+// Body of POST /api/v1/action-location-task-count-target (tasks per period of an activity at a location)
+export type ActionLocationTaskCountTargetRequest = ActionLocationRecaptureLimitRequest;
+
+// Server ActionLocationTaskCountTargetResponse
+export interface ActionLocationTaskCountTargetResponse {
+  identifier: string;
+  instanceIdentifier?: string;
+  locationIdentifier?: string;
+  actionIdentifier?: string;
+  count?: number;
 }
 
 // Server RecaptureLimitTaskGenerator.Outcome

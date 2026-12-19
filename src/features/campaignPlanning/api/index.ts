@@ -3,6 +3,8 @@ import { PageableModel } from '../../../api/providers';
 import {
   ActionLocationRecaptureLimitRequest,
   ActionLocationRecaptureLimitResponse,
+  ActionLocationTaskCountTargetRequest,
+  ActionLocationTaskCountTargetResponse,
   ActivityTaskCreation,
   CostByLocationRequest,
   CostByLocationResponse,
@@ -104,6 +106,24 @@ export const saveActionLocationRecaptureLimit = async (
 ): Promise<ActionLocationRecaptureLimitResponse> => {
   const data = await api
     .post<ActionLocationRecaptureLimitResponse>('action-location-recapture-limit', request)
+    .then(response => response.data);
+  return data;
+};
+
+// Saves the task target (tasks per period) of an activity at a location (action_location_task_count_target)
+export const saveTaskCountTarget = async (request: ActionLocationTaskCountTargetRequest): Promise<void> => {
+  await api.post('action-location-task-count-target', request);
+};
+
+// Task targets saved for a location within an instance
+export const getTaskCountTargetsByInstanceAndLocation = async (
+  instanceId: string,
+  locationId: string
+): Promise<ActionLocationTaskCountTargetResponse[]> => {
+  const data = await api
+    .get<ActionLocationTaskCountTargetResponse[]>(
+      `action-location-task-count-target?instanceIdentifier=${instanceId}&locationIdentifier=${locationId}`
+    )
     .then(response => response.data);
   return data;
 };

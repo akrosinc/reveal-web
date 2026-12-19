@@ -14,10 +14,34 @@ export const monthlyFactor = (recurrence?: TaskGenerationRecurrence): number =>
 export const fillPlaceholders = (template: string, values: Record<string, string>): string =>
   template.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? values[key] : match));
 
+// The two counts of an activity, as the template configures them
+export const countSettings = (activity: Action) => {
+  const config = activity.actionTemplate?.actionTemplateConfig;
+  return {
+    // Captures per task: asked unless the template switches it off (then saved as 1)
+    recaptureLimitEnabled: config?.recaptureLimitEnabled !== false,
+    // Tasks per period: only when the template switches it on
+    taskTargetEnabled: config?.taskTargetEnabled === true
+  };
+};
+
+// Label of a count: the template's label for the user's language, then English, then the web's default
+export const countLabel = (
+  activity: Action,
+  key: 'recaptureLimit' | 'taskTarget',
+  language: string,
+  fallback: string
+): string => {
+  const labels = activity.actionTemplate?.actionTemplateConfig?.countLabels ?? {};
+  return labels[language]?.[key] ?? labels[language.split('-')[0]]?.[key] ?? labels.en?.[key] ?? fallback;
+};
+
 // Values shown in the confirmation of one activity
 export interface ConfirmationValues {
   activity: Action;
   recaptureLimit: number;
+  // Tasks per period, when the template has taskTargetEnabled
+  taskTarget?: number;
   unitCost: number;
   calculatedCost: number;
   monthlyCost: number;
@@ -67,6 +91,7 @@ export const confirmationText = (values: ConfirmationValues, t: Translate, langu
     windowStart: formatDay(values.preview?.windowStart, language, false),
     windowEnd: formatDay(values.preview?.windowEnd, language, true),
     recaptureLimit: String(values.recaptureLimit),
+    taskTarget: values.taskTarget != null ? String(values.taskTarget) : '',
     unitCost: formatNumber(values.unitCost, language),
     calculatedCost: formatNumber(values.calculatedCost, language),
     monthlyCost: formatNumber(values.monthlyCost, language)
@@ -76,7 +101,7 @@ export const confirmationText = (values: ConfirmationValues, t: Translate, langu
     placeholders
   );
   const templates = config?.confirmationTemplate ?? {};
-  const template =
-    templates[language] ?? templates[language.split('-')[0]] ?? templates.en ?? t('campaignPlanning.confirmDefault');
+  const defaultKey = config?.taskTargetEnabled ? 'campaignPlanning.confirmDefaultTarget' : 'campaignPlanning.confirmDefault';
+  const template = templates[language] ?? templates[language.split('-')[0]] ?? templates.en ?? t(defaultKey);
   return fillPlaceholders(template, placeholders);
 };
