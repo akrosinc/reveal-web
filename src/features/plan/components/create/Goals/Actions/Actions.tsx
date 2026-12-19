@@ -77,9 +77,9 @@ const Actions = ({ closeHandler, planPeriod, selectedAction }: Props) => {
             <Form.Label>{t('planPage.Title')}</Form.Label>
             <Form.Select
               id="action-title-input"
-              placeholder="Enter action title"
+              placeholder={t('planPage.actionTitlePlaceholder')}
               {...register('title', {
-                required: 'Action title must be selected.',
+                required: t('planPage.actionTitleRequired'),
                 minLength: 1
               })}
               value={selectedAction?.title}
@@ -108,7 +108,7 @@ const Actions = ({ closeHandler, planPeriod, selectedAction }: Props) => {
         </Button>
         {selectedAction && <Button onClick={() => closeHandler(selectedAction, true)}>Delete</Button>}
         <Button id="action-save-button" disabled={!isDirty} onClick={handleSubmit(submitHandler)}>
-          {selectedAction ? 'Save Changes' : 'Create Action'}
+          {selectedAction ? t('planPage.saveChanges') : t('planPage.createAction')}
         </Button>
       </Modal.Footer>
     </Modal>

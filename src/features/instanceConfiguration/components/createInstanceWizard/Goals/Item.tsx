@@ -90,7 +90,7 @@ const Item = ({ goal, deleteHandler, planPeriod, editGoalHandler, planId, loadDa
                     <thead className="border border-2">
                         <tr>
                             <th>{t('planPage.description')}</th>
-                            <th>{viewOnly ? 'View Action' : t('planPage.editAction')}</th>
+                            <th>{viewOnly ? t('planPage.viewAction') : t('planPage.editAction')}</th>
                         </tr>
                     </thead>
                     <tbody>

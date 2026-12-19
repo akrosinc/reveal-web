@@ -3,6 +3,7 @@ import { PageableModel } from '../../../api/providers';
 import {
   ActionLocationRecaptureLimitRequest,
   ActionLocationRecaptureLimitResponse,
+  ActivityTaskCreation,
   CostByLocationRequest,
   CostByLocationResponse,
   CustomLocation,
@@ -96,11 +97,29 @@ export const saveCostByLocation = async (request: CostByLocationRequest): Promis
   await api.post('cost-by-location', request);
 };
 
-// Saves the recapture limit count for an action at a location (action_location_recapture_limit)
+// Saves the recapture limit count for an activity at a location (action_location_recapture_limit). The response
+// tells whether the task was created on submission (taskCreation).
 export const saveActionLocationRecaptureLimit = async (
   request: ActionLocationRecaptureLimitRequest
-): Promise<void> => {
-  await api.post('action-location-recapture-limit', request);
+): Promise<ActionLocationRecaptureLimitResponse> => {
+  const data = await api
+    .post<ActionLocationRecaptureLimitResponse>('action-location-recapture-limit', request)
+    .then(response => response.data);
+  return data;
+};
+
+// Read-only: what a submission at the location would do for each activity (task created now, one already in the
+// window, or nothing on submission), used by the confirmation dialog before Submit
+export const previewActivityTaskCreation = async (
+  locationId: string,
+  actionIds: string[]
+): Promise<ActivityTaskCreation[]> => {
+  const params = new URLSearchParams({ locationIdentifier: locationId });
+  actionIds.forEach(id => params.append('actionIdentifier', id));
+  const data = await api
+    .get<ActivityTaskCreation[]>(`action-location-recapture-limit/preview?${params.toString()}`)
+    .then(response => response.data);
+  return data;
 };
 
 // Costs saved for a location within an instance (cost_by_location)

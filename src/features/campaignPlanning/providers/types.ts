@@ -191,13 +191,8 @@ export type ActionType = 'CREATE' | 'UPDATE' | 'REMOVE' | 'SINGLE' | 'HIERARCHIC
 // Server CostContainer.CostVariableSource
 export type CostVariableSource = 'MANUAL' | 'COMPUTED' | 'CONSTANT';
 
-// Server ActionTemplateConfig.TaskGenerationRecurrence
-export type TaskGenerationRecurrence =
-  | 'MINUTELY'
-  | 'HOURLY'
-  | 'DAILY'
-  | 'WEEKLY'
-  | 'MONTHLY';
+// Server ActionTemplateConfig.TaskGenerationRecurrence (weeks are 7 days starting Sunday)
+export type TaskGenerationRecurrence = 'DAILY' | 'WEEKLY' | 'MONTHLY';
 
 // Server CostContainer.CostVariable; value stays null on a template definition
 export interface CostVariable {
@@ -210,21 +205,29 @@ export interface CostVariable {
   value?: number;
 }
 
-// Server CostContainer; variables keyed by the formula token (e.g. "a")
+// Server CostContainer; variables keyed by the formula token (e.g. "a"). The formula gives the unit cost of one
+// occurrence. unitCost, calculatedCost (unit cost x recapture limit) and monthlyFactor are set on saved records only.
 export interface CostContainer {
   formula?: string;
   variables?: Record<string, CostVariable>;
+  unitCost?: number;
+  calculatedCost?: number;
+  monthlyFactor?: number;
 }
 
 // Server ActionTemplateConfig (stored in the template's JSONB column)
 export interface ActionTemplateConfig {
   costContainer?: CostContainer;
-  // Entity tag that receives the action's calculated cost (e.g. "s3_activity_cost")
+  // Entity tag that receives the activity's estimated monthly cost (e.g. "s2_activity_cost")
   costTag?: string;
-  // Entity tag that receives the number of activities captured for the action (e.g. "s3_activity_count")
+  // Entity tag that receives the number of activities captured for the action (e.g. "s2_activity_count")
   countTag?: string;
-  // Entity tag that receives the number captured for a recurring action (e.g. "s3_activity_recurrence_count")
+  // Entity tag that receives the number captured for a recurring action (e.g. "s2_activity_recurrence_count")
   recurrenceCountTag?: string;
+  // true = the task of the current window is created when the activity is submitted; missing = false
+  createUponSubmission?: boolean;
+  // Confirmation text per locale (e.g. { en: '...' }) with placeholders, see ActivityConfirmDialog
+  confirmationTemplate?: Record<string, string>;
   recurrence?: TaskGenerationRecurrence;
   // false = the server schedule does not generate tasks for the action (users create them on the device); missing = true
   scheduleGeneration?: boolean;
@@ -266,6 +269,32 @@ export interface CostByLocationResponse {
   calculatedValue?: number;
 }
 
+// Server RecaptureLimitTaskGenerator.Outcome
+export type TaskCreationOutcome =
+  | 'CREATED'
+  | 'WILL_CREATE'
+  | 'ALREADY_EXISTS'
+  | 'NOT_FOR_TRIGGER'
+  | 'NO_TEMPLATE'
+  | 'PLAN_NOT_ACTIVE'
+  | 'NO_COUNT'
+  | 'MISSING'
+  | 'FAILED';
+
+// Server ActivityTaskCreationResponse: task creation on submission (POST) or its preview (GET .../preview)
+export interface ActivityTaskCreation {
+  actionIdentifier: string;
+  outcome: TaskCreationOutcome;
+  recurrence?: TaskGenerationRecurrence;
+  windowStart?: string;
+  windowEnd?: string;
+  monthlyFactor?: number;
+  taskIdentifier?: string;
+  createUponSubmission?: boolean;
+  scheduleGeneration?: boolean;
+  allowDeviceCreation?: boolean;
+}
+
 // Server ActionLocationRecaptureLimitResponse
 export interface ActionLocationRecaptureLimitResponse {
   identifier: string;
@@ -273,6 +302,8 @@ export interface ActionLocationRecaptureLimitResponse {
   locationIdentifier?: string;
   actionIdentifier?: string;
   count?: number;
+  // POST only
+  taskCreation?: ActivityTaskCreation;
 }
 
 // Subset of the server's ActionResponse used by the right panel's action list
@@ -294,7 +325,7 @@ export interface Goal {
 }
 
 // Server PlanConfigTemplate section `activity_level_config`: the levels where an action can be added as an
-// activity, keyed by the full action title (a fixed server enum, e.g. "S3 — Linking immunisation services").
+// activity, keyed by the full action title (a fixed server enum, e.g. "S2 - Linking immunisation services").
 // "*" means any level.
 export type ActivityLevelConfig = Record<string, string[]>;
 

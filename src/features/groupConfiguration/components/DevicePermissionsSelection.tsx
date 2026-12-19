@@ -138,7 +138,7 @@ const DevicePermissionsSelection: React.FC<Props> = ({ permissions, onChange, di
             </Form.Select>
           </Form.Group>
           <Form.Group>
-            <Form.Label htmlFor="device-permission-actions-input">Actions</Form.Label>
+            <Form.Label htmlFor="device-permission-actions-input">Activities</Form.Label>
             <Select<Option, true>
               id="device-permission-actions"
               inputId="device-permission-actions-input"
@@ -149,8 +149,8 @@ const DevicePermissionsSelection: React.FC<Props> = ({ permissions, onChange, di
               isMulti
               options={actionOptions}
               value={actionOptions.filter(option => draftActions.includes(option.value))}
-              placeholder="Select actions"
-              noOptionsMessage={() => 'No action of this instance allows it'}
+              placeholder="Select activities"
+              noOptionsMessage={() => 'No activity of this instance allows it'}
               onChange={(selected: MultiValue<Option>) => setDraftActions(selected.map(option => option.value))}
             />
             <Form.Text muted>

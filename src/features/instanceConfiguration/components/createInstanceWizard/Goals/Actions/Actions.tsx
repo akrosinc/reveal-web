@@ -95,7 +95,7 @@ const Actions = ({ closeHandler, planPeriod, selectedAction, viewOnly }: Props) 
             contentClassName={isDarkMode ? 'bg-dark' : 'bg-white'}
         >
             <Modal.Header closeButton>
-                <Modal.Title>{viewOnly ? 'View Action' : (selectedAction ? t('planPage.editAction') : t('planPage.createAction'))}</Modal.Title>
+                <Modal.Title>{viewOnly ? t('planPage.viewAction') : (selectedAction ? t('planPage.editAction') : t('planPage.createAction'))}</Modal.Title>
             </Modal.Header>
             <Modal.Body>
                 <Form>
@@ -105,10 +105,10 @@ const Actions = ({ closeHandler, planPeriod, selectedAction, viewOnly }: Props) 
                             id="action-title-input"
                             disabled={viewOnly}
                             {...register('title', {
-                                required: 'Action title must be selected.',
+                                required: t('planPage.actionTitleRequired'),
                             })}
                         >
-                            <option value="">Select an action title</option>
+                            <option value="">{t('planPage.actionTitlePlaceholder')}</option>
                             {actionTitles.map((el, index) => (
                                 <option key={index} value={el}>
                                     {el}
@@ -118,7 +118,7 @@ const Actions = ({ closeHandler, planPeriod, selectedAction, viewOnly }: Props) 
                         {errors.title && <Form.Label className="text-danger">{errors.title.message}</Form.Label>}
                     </Form.Group>
                     <Form.Group className="mb-2">
-                        <Form.Label>Action template</Form.Label>
+                        <Form.Label>{t('planPage.actionTemplate')}</Form.Label>
                         <Form.Select
                             id="action-template-input"
                             disabled={viewOnly}
@@ -149,7 +149,7 @@ const Actions = ({ closeHandler, planPeriod, selectedAction, viewOnly }: Props) 
                     <>
                         {selectedAction && <Button onClick={() => closeHandler(selectedAction, true)}>Delete</Button>}
                         <Button id="action-save-button" disabled={!isDirty} onClick={handleSubmit(submitHandler)}>
-                            {selectedAction ? 'Save Changes' : 'Create Action'}
+                            {selectedAction ? t('planPage.saveChanges') : t('planPage.createAction')}
                         </Button>
                     </>
                 )}
