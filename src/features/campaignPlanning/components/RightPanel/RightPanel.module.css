@@ -256,14 +256,27 @@
   margin-top: 10px;
 }
 
+/* The card head is the toggle that collapses the card to its title */
 .activityHead {
+  composes: buttonReset from '../../styles/deck.module.css';
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  width: 100%;
   padding: 11px 13px 9px;
   border-bottom: 1px solid var(--line);
   background: var(--hover-soft);
+  text-align: left;
+  cursor: pointer;
+}
+
+.activityHead:hover .activityTitle {
+  color: var(--teal);
+}
+
+.activityHeadCollapsed {
+  border-bottom: 0;
 }
 
 .activityCard .activityTitle {
@@ -492,6 +505,22 @@
 .summaryTitle {
   font-size: 12px;
   font-weight: 700;
+}
+
+/* The summary title is the toggle that collapses the list and the total */
+.summaryToggle {
+  composes: buttonReset from '../../styles/deck.module.css';
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+
+.summaryToggle:hover .summaryTitle {
+  color: var(--teal);
 }
 
 /* One block per action: the title as a plain header, then small muted labels with their values below */

@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BsChevronDown } from 'react-icons/bs';
 import { TAG_TOTAL_ACTIVITY_COST } from '../../constants';
 import { Action, TagValues } from '../../providers/types';
 import { formatCostValue, formatTagValue } from '../../utils/tagCounts';
@@ -20,20 +22,35 @@ interface Props {
 const ActivitySummary = ({ actions, isSite, siteTotal, values }: Props) => {
   const { t } = useTranslation();
   const total = isSite ? siteTotal : values?.[TAG_TOTAL_ACTIVITY_COST];
+  // Expanded by default; collapsing hides the list and the total
+  const [isCollapsed, setIsCollapsed] = useState(false);
 
   return (
     <div className={styles.summary}>
-      <div className={styles.summaryTitle}>{t('campaignPlanning.activitySummary')}</div>
-      {!isSite && (
+      <button
+        type="button"
+        id="campaign-planning-activity-summary-toggle"
+        className={styles.summaryToggle}
+        aria-expanded={!isCollapsed}
+        onClick={() => setIsCollapsed(current => !current)}
+      >
+        <span className={styles.summaryTitle}>{t('campaignPlanning.activitySummary')}</span>
+        <BsChevronDown className={isCollapsed ? styles.transportChevronCollapsed : styles.transportChevron} />
+      </button>
+      {!isCollapsed && !isSite && (
         <div className={styles.summaryList}>
           {actions.map(action => {
             const config = action.actionTemplate?.actionTemplateConfig;
             const count = (config?.countTag && values?.[config.countTag]) || 0;
-            const recurrence = config?.recurrence && config.recurrenceCountTag ? values?.[config.recurrenceCountTag] : undefined;
+            const recurrence =
+              config?.recurrence && config.recurrenceCountTag ? values?.[config.recurrenceCountTag] : undefined;
             const cost = config?.costTag ? values?.[config.costTag] : undefined;
             const stats = [
               { label: t('campaignPlanning.countColumn'), value: formatTagValue(count) },
-              { label: t('campaignPlanning.recurrenceColumn'), value: config?.recurrence ? formatTagValue(recurrence ?? 0) : '–' },
+              {
+                label: t('campaignPlanning.recurrenceColumn'),
+                value: config?.recurrence ? formatTagValue(recurrence ?? 0) : '–'
+              },
               { label: t('campaignPlanning.activityCost'), value: formatCostValue(cost) }
             ];
             return (
@@ -52,7 +69,13 @@ const ActivitySummary = ({ actions, isSite, siteTotal, values }: Props) => {
           })}
         </div>
       )}
-      <ActivityTotal id="campaign-planning-activity-summary-total" label={t('campaignPlanning.totalActivityCost')} value={total} />
+      {!isCollapsed && (
+        <ActivityTotal
+          id="campaign-planning-activity-summary-total"
+          label={t('campaignPlanning.totalActivityCost')}
+          value={total}
+        />
+      )}
     </div>
   );
 };

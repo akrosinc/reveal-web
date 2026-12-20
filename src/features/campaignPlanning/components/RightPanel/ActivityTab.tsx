@@ -62,6 +62,8 @@ const ActivityTab = ({ activities, instanceId, locationId, renderSummary }: Prop
   const [previews, setPreviews] = useState<Record<string, ActivityTaskCreation> | undefined>();
   // Transport/cost sections collapsed by id; expanded by default
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  // Whole activity cards collapsed by id (only the title shows); expanded by default
+  const [cardCollapsed, setCardCollapsed] = useState<Record<string, boolean>>({});
   // Selected transport mode per activity id; defaults to the first mode
   const [modeByActivity, setModeByActivity] = useState<Record<string, string>>({});
   // Edited cost values per activity id, keyed by the variable's token
@@ -75,6 +77,7 @@ const ActivityTab = ({ activities, instanceId, locationId, renderSummary }: Prop
   const setCapture = (id: string, value: string) => setCaptureByActivity(current => ({ ...current, [id]: value }));
   const setTarget = (id: string, value: string) => setTargetByActivity(current => ({ ...current, [id]: value }));
   const toggle = (id: string) => setCollapsed(current => ({ ...current, [id]: !current[id] }));
+  const toggleCard = (id: string) => setCardCollapsed(current => ({ ...current, [id]: !current[id] }));
 
   // On entry (and when the instance/location changes), populate from the saved recapture limits, task targets and
   // costs. The sources are read independently and seed their own slice of state.
@@ -272,7 +275,10 @@ const ActivityTab = ({ activities, instanceId, locationId, renderSummary }: Prop
         ...tagged.map(item =>
           setTagCount(
             locationId,
-            { tag: item.activity.actionTemplate?.actionTemplateConfig?.costTag as string, count: item.monthlyCost ?? 0 },
+            {
+              tag: item.activity.actionTemplate?.actionTemplateConfig?.costTag as string,
+              count: item.monthlyCost ?? 0
+            },
             instanceId
           )
         ),
@@ -360,6 +366,7 @@ const ActivityTab = ({ activities, instanceId, locationId, renderSummary }: Prop
           monthlyCost
         }) => {
           const isCollapsed = collapsed[activity.identifier];
+          const isCardCollapsed = cardCollapsed[activity.identifier];
           const selectedMode = modeByActivity[activity.identifier] ?? TRANSPORT_MODES[0];
           const captureLabel = countLabel(activity, 'recaptureLimit', language, t('campaignPlanning.capturesPerTask'));
           const targetLabel = countLabel(
@@ -374,144 +381,167 @@ const ActivityTab = ({ activities, instanceId, locationId, renderSummary }: Prop
           const targetId = `campaign-planning-activity-target-${activity.identifier}`;
           return (
             <div key={activity.identifier} className={styles.activityCard}>
-              <div className={styles.activityHead}>
-                <span className={styles.activityTitle}>{activity.title}</span>
-              </div>
-              <div className={styles.editField}>
-                <label className={styles.fieldLabel} htmlFor={captureId}>
-                  {captureLabel}
-                </label>
-                <span className={styles.editInputWrap}>
-                  <input
-                    id={captureId}
-                    className={styles.editInput}
-                    type="number"
-                    inputMode="decimal"
-                    value={capture}
-                    readOnly={!recaptureLimitEnabled}
-                    disabled={!recaptureLimitEnabled}
-                    onChange={e => setCapture(activity.identifier, e.target.value)}
-                  />
-                </span>
-              </div>
-              {taskTargetEnabled && (
-                <div className={styles.editField}>
-                  <label className={styles.fieldLabel} htmlFor={targetId}>
-                    {targetLabel}
-                  </label>
-                  <span className={styles.editInputWrap}>
-                    <input
-                      id={targetId}
-                      className={styles.editInput}
-                      type="number"
-                      inputMode="decimal"
-                      value={target}
-                      onChange={e => setTarget(activity.identifier, e.target.value)}
-                    />
-                  </span>
-                </div>
-              )}
               <button
                 type="button"
-                id={`campaign-planning-transport-toggle-${activity.identifier}`}
-                className={styles.transportToggle}
-                aria-expanded={!isCollapsed}
-                onClick={() => toggle(activity.identifier)}
+                id={`campaign-planning-activity-toggle-${activity.identifier}`}
+                className={
+                  isCardCollapsed ? `${styles.activityHead} ${styles.activityHeadCollapsed}` : styles.activityHead
+                }
+                aria-expanded={!isCardCollapsed}
+                onClick={() => toggleCard(activity.identifier)}
               >
-                <span>{t('campaignPlanning.transportAndCost')}</span>
-                <BsChevronDown className={isCollapsed ? styles.transportChevronCollapsed : styles.transportChevron} />
+                <span className={styles.activityTitle}>{activity.title}</span>
+                <BsChevronDown
+                  className={isCardCollapsed ? styles.transportChevronCollapsed : styles.transportChevron}
+                />
               </button>
-              {!isCollapsed && (
+              {!isCardCollapsed && (
                 <>
-                  <div className={styles.segRow}>
-                    {TRANSPORT_MODES.map(mode => (
-                      <button
-                        key={mode}
-                        type="button"
-                        className={mode === selectedMode ? `${styles.seg} ${styles.segActive}` : styles.seg}
-                        aria-pressed={mode === selectedMode}
-                        onClick={() => selectMode(activity.identifier, mode)}
-                      >
-                        {mode}
-                      </button>
-                    ))}
-                  </div>
-                  {variables.map(([token, variable]) => {
-                    const inputId = `campaign-planning-cost-${activity.identifier}-${token}`;
-                    // A constant defined on the template isn't entered by the user
-                    const isReadOnly = variable.source === 'CONSTANT';
-                    const current = edited[token] ?? initialValue(variable);
-                    return (
-                      <div key={token} className={styles.editField}>
-                        <label className={styles.fieldLabel} htmlFor={inputId}>
-                          {variable.label ?? variable.name ?? token}
-                        </label>
-                        <span className={styles.editInputWrap}>
-                          <input
-                            id={inputId}
-                            className={styles.editInput}
-                            type="number"
-                            inputMode="decimal"
-                            value={current}
-                            readOnly={isReadOnly}
-                            onChange={e => setValue(activity.identifier, token, e.target.value)}
-                          />
-                          {variable.unit && <span className={styles.editUnit}>{variable.unit}</span>}
-                        </span>
-                      </div>
-                    );
-                  })}
-                  {!isSingleField && (
-                    <div className={styles.editField}>
-                      <label className={styles.fieldLabel} htmlFor={`campaign-planning-cost-${activity.identifier}-unit`}>
-                        {t('campaignPlanning.unitCost')}
-                      </label>
-                      <span className={styles.editInputWrap}>
-                        <input
-                          id={`campaign-planning-cost-${activity.identifier}-unit`}
-                          className={styles.editInput}
-                          type="number"
-                          inputMode="decimal"
-                          value={unitValue}
-                          onChange={e => setUnitCost(activity.identifier, e.target.value)}
-                        />
-                      </span>
-                    </div>
-                  )}
-                  {/* The cost per period only differs from the monthly cost when the period is not a month */}
-                  {factor !== 1 && (
-                    <div className={styles.editField}>
-                      <label
-                        className={styles.fieldLabel}
-                        htmlFor={`campaign-planning-cost-${activity.identifier}-calculated`}
-                      >
-                        {t('campaignPlanning.calculatedCostPer', { period: periodLabel(recurrence) })}
-                      </label>
-                      <span className={styles.editInputWrap}>
-                        <input
-                          id={`campaign-planning-cost-${activity.identifier}-calculated`}
-                          className={styles.editInput}
-                          type="number"
-                          readOnly
-                          value={formatCost(calculatedCost)}
-                        />
-                      </span>
-                    </div>
-                  )}
                   <div className={styles.editField}>
-                    <label className={styles.fieldLabel} htmlFor={`campaign-planning-cost-${activity.identifier}-monthly`}>
-                      {t('campaignPlanning.monthlyCost')}
+                    <label className={styles.fieldLabel} htmlFor={captureId}>
+                      {captureLabel}
                     </label>
                     <span className={styles.editInputWrap}>
                       <input
-                        id={`campaign-planning-cost-${activity.identifier}-monthly`}
+                        id={captureId}
                         className={styles.editInput}
                         type="number"
-                        readOnly
-                        value={formatCost(monthlyCost)}
+                        inputMode="decimal"
+                        value={capture}
+                        readOnly={!recaptureLimitEnabled}
+                        disabled={!recaptureLimitEnabled}
+                        onChange={e => setCapture(activity.identifier, e.target.value)}
                       />
                     </span>
                   </div>
+                  {taskTargetEnabled && (
+                    <div className={styles.editField}>
+                      <label className={styles.fieldLabel} htmlFor={targetId}>
+                        {targetLabel}
+                      </label>
+                      <span className={styles.editInputWrap}>
+                        <input
+                          id={targetId}
+                          className={styles.editInput}
+                          type="number"
+                          inputMode="decimal"
+                          value={target}
+                          onChange={e => setTarget(activity.identifier, e.target.value)}
+                        />
+                      </span>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    id={`campaign-planning-transport-toggle-${activity.identifier}`}
+                    className={styles.transportToggle}
+                    aria-expanded={!isCollapsed}
+                    onClick={() => toggle(activity.identifier)}
+                  >
+                    <span>{t('campaignPlanning.transportAndCost')}</span>
+                    <BsChevronDown
+                      className={isCollapsed ? styles.transportChevronCollapsed : styles.transportChevron}
+                    />
+                  </button>
+                  {!isCollapsed && (
+                    <>
+                      <div className={styles.segRow}>
+                        {TRANSPORT_MODES.map(mode => (
+                          <button
+                            key={mode}
+                            type="button"
+                            className={mode === selectedMode ? `${styles.seg} ${styles.segActive}` : styles.seg}
+                            aria-pressed={mode === selectedMode}
+                            onClick={() => selectMode(activity.identifier, mode)}
+                          >
+                            {mode}
+                          </button>
+                        ))}
+                      </div>
+                      {variables.map(([token, variable]) => {
+                        const inputId = `campaign-planning-cost-${activity.identifier}-${token}`;
+                        // A constant defined on the template isn't entered by the user
+                        const isReadOnly = variable.source === 'CONSTANT';
+                        const current = edited[token] ?? initialValue(variable);
+                        return (
+                          <div key={token} className={styles.editField}>
+                            <label className={styles.fieldLabel} htmlFor={inputId}>
+                              {variable.label ?? variable.name ?? token}
+                            </label>
+                            <span className={styles.editInputWrap}>
+                              <input
+                                id={inputId}
+                                className={styles.editInput}
+                                type="number"
+                                inputMode="decimal"
+                                value={current}
+                                readOnly={isReadOnly}
+                                onChange={e => setValue(activity.identifier, token, e.target.value)}
+                              />
+                              {variable.unit && <span className={styles.editUnit}>{variable.unit}</span>}
+                            </span>
+                          </div>
+                        );
+                      })}
+                      {!isSingleField && (
+                        <div className={styles.editField}>
+                          <label
+                            className={styles.fieldLabel}
+                            htmlFor={`campaign-planning-cost-${activity.identifier}-unit`}
+                          >
+                            {t('campaignPlanning.unitCost')}
+                          </label>
+                          <span className={styles.editInputWrap}>
+                            <input
+                              id={`campaign-planning-cost-${activity.identifier}-unit`}
+                              className={styles.editInput}
+                              type="number"
+                              inputMode="decimal"
+                              value={unitValue}
+                              onChange={e => setUnitCost(activity.identifier, e.target.value)}
+                            />
+                          </span>
+                        </div>
+                      )}
+                      {/* The cost per period only differs from the monthly cost when the period is not a month */}
+                      {factor !== 1 && (
+                        <div className={styles.editField}>
+                          <label
+                            className={styles.fieldLabel}
+                            htmlFor={`campaign-planning-cost-${activity.identifier}-calculated`}
+                          >
+                            {t('campaignPlanning.calculatedCostPer', { period: periodLabel(recurrence) })}
+                          </label>
+                          <span className={styles.editInputWrap}>
+                            <input
+                              id={`campaign-planning-cost-${activity.identifier}-calculated`}
+                              className={styles.editInput}
+                              type="number"
+                              readOnly
+                              value={formatCost(calculatedCost)}
+                            />
+                          </span>
+                        </div>
+                      )}
+                      <div className={styles.editField}>
+                        <label
+                          className={styles.fieldLabel}
+                          htmlFor={`campaign-planning-cost-${activity.identifier}-monthly`}
+                        >
+                          {t('campaignPlanning.monthlyCost')}
+                        </label>
+                        <span className={styles.editInputWrap}>
+                          <input
+                            id={`campaign-planning-cost-${activity.identifier}-monthly`}
+                            className={styles.editInput}
+                            type="number"
+                            readOnly
+                            value={formatCost(monthlyCost)}
+                          />
+                        </span>
+                      </div>
+                    </>
+                  )}
                 </>
               )}
             </div>
