@@ -363,14 +363,20 @@ export interface Goal {
 // "*" means any level.
 export type ActivityLevelConfig = Record<string, string[]>;
 
+// Server PlanConfigTemplate.config, sent whole as `planConfig`. Known sections are typed; others pass through.
+export interface PlanConfig {
+  activity_level_config?: ActivityLevelConfig;
+  [section: string]: unknown;
+}
+
 // Subset of the server's PlanResponse; goals carry their actions
 export interface Plan {
   identifier: string;
   name?: string;
   title?: string;
   goals?: Goal[];
-  // From the plan's config template; absent when the plan has no template or section
-  activityLevelConfig?: ActivityLevelConfig;
+  // The whole config of the plan's config template, keyed by section; absent when the plan has no template
+  planConfig?: PlanConfig;
 }
 export interface CustomLocationRequest {
   parentLocationIdentifier: string;

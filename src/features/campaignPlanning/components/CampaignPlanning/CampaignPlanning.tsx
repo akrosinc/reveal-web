@@ -797,7 +797,7 @@ const CampaignPlanning = () => {
             sites={areaSites}
             activeSite={selectedActiveSite}
             actions={actions}
-            activityLevelConfig={plan?.activityLevelConfig}
+            activityLevelConfig={plan?.planConfig?.activity_level_config}
             onAddSite={openAddSite}
             onEditSite={openEditSite}
             onDeleteSite={deleteSite}
@@ -851,7 +851,7 @@ const CampaignPlanning = () => {
           locationId={teamDialog.locationId}
           subtitle={teamDialog.subtitle}
           teams={teams}
-          actions={getAssignableActions(actions, teamDialog.level, nodeOrder, plan?.activityLevelConfig)}
+          actions={getAssignableActions(actions, teamDialog.level, nodeOrder, plan?.planConfig?.activity_level_config)}
           onDone={teamIds => updateLocationTeam(teamDialog.locationId, teamIds, true)}
           onClose={() => setTeamDialog(undefined)}
         />
