@@ -68,6 +68,33 @@
   min-height: 34px;
 }
 
+.calculateButton {
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--teal);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.calculateButton:hover {
+  background: var(--teal-hover);
+}
+
+.calculateButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.calculateButton:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
 .fieldLabel {
   color: var(--sub-ink);
 }

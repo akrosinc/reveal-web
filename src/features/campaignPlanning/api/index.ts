@@ -1,10 +1,14 @@
+import axios from 'axios';
 import api from '../../../api/axios';
 import { PageableModel } from '../../../api/providers';
+import { config } from '../../../config/config';
+import { DIRECTIONS_URL } from '../constants';
 import {
   CustomLocation,
   CustomLocationRequest,
   DatasetDeleteRequest,
   DatasetUpdateRequest,
+  DirectionsResponse,
   InstanceHierarchy,
   InstanceListItem,
   LocationDataRequest,
@@ -14,6 +18,7 @@ import {
   TagCount,
   Team
 } from '../providers/types';
+import { getRouteDistance, Position } from '../utils/sites';
 
 export const getInstances = async (): Promise<PageableModel<InstanceListItem>> => {
   const data = await api
@@ -129,6 +134,15 @@ export const getTagCounts = async (
     )
     .then(response => response.data);
   return data;
+};
+
+export const getRoadDistance = async (from: Position, to: Position): Promise<number | undefined> => {
+  const data = await axios
+    .get<DirectionsResponse>(`${DIRECTIONS_URL}/${from.join(',')};${to.join(',')}`, {
+      params: { overview: false, access_token: config.MAPBOX_TOKEN }
+    })
+    .then(response => response.data);
+  return getRouteDistance(data);
 };
 
 export const setTagCount = async (locationId: string, { tag, count }: TagCount, instanceId?: string): Promise<void> => {

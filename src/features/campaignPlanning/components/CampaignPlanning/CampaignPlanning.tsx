@@ -716,6 +716,8 @@ const CampaignPlanning = () => {
             isCollapsed={isDetailsCollapsed}
             onCollapsedChange={setIsDetailsCollapsed}
             sites={areaSites}
+            selectedSite={selectedSite}
+            catchment={selectedArea?.geometry}
             onAddSite={openAddSite}
             onEditSite={openEditSite}
             onDeleteSite={deleteSite}

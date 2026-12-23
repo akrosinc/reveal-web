@@ -25,6 +25,8 @@ export const SITE_GEOMETRIES: SiteGeometry[] = ['polygon', 'point'];
 
 export const SITE_SNAP_TOLERANCE_PX = 10;
 
+export const DIRECTIONS_URL = 'https://api.mapbox.com/directions/v5/mapbox/driving';
+
 export const POINT_SITE_RADIUS_M = 1000;
 
 export const SITE_GEOGRAPHIC_LEVEL = 'catchment';

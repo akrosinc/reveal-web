@@ -11,7 +11,6 @@ export const TRANSPORT_MODES = ['Vehicle', 'Motorbike', 'Bicycle'];
 
 export const TRANSPORT_COST = {
   mode: 'Vehicle',
-  distance: '6.4 km',
   costPerActivity: '$17.60',
   fuelCost: '$25',
   totalActivities: '7',

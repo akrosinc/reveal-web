@@ -1,6 +1,7 @@
 import {
   area,
   booleanPointInPolygon,
+  centerOfMass,
   circle,
   difference,
   kinks,
@@ -23,6 +24,7 @@ import {
 import {
   CustomLocation,
   CustomLocationRequest,
+  DirectionsResponse,
   LocationFeature,
   LocationSubtype,
   Site,
@@ -164,6 +166,35 @@ export const getPointSiteBoundary = (position: Position, radius: number): GeoJSO
 
 export const getSiteAnchor = (site: Site): Position =>
   (site.locations[0]?.coordinates ?? site.boundary?.coordinates[0]?.[0] ?? [0, 0]) as Position;
+
+const toPolygons = (geometry: GeoJSON.Geometry): GeoJSON.Position[][][] => {
+  if (geometry.type === 'Polygon') return [geometry.coordinates];
+  if (geometry.type === 'MultiPolygon') return geometry.coordinates;
+  if (geometry.type === 'GeometryCollection') return geometry.geometries.flatMap(toPolygons);
+  return [];
+};
+
+export const getPolygonCenter = (geometry: GeoJSON.Geometry): Position | undefined => {
+  const parts = toPolygons(geometry).map(coordinates => {
+    const part = polygon(coordinates);
+    return { center: centerOfMass(part).geometry.coordinates, size: area(part) };
+  });
+  const total = parts.reduce((sum, part) => sum + part.size, 0);
+  if (!total) return undefined;
+  return [
+    parts.reduce((sum, part) => sum + part.center[0] * part.size, 0) / total,
+    parts.reduce((sum, part) => sum + part.center[1] * part.size, 0) / total
+  ];
+};
+
+export const getSiteCenter = (site: Site): Position =>
+  (site.boundary && getPolygonCenter(site.boundary)) ?? getSiteAnchor(site);
+
+export const getRouteDistance = ({ routes, waypoints }: DirectionsResponse): number | undefined =>
+  routes?.length ? (waypoints ?? []).reduce((sum, waypoint) => sum + waypoint.distance, routes[0].distance) : undefined;
+
+export const formatDistance = (meters: number) =>
+  Math.round(meters) < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(2)} km`;
 
 export const toPolygon = (ring: Position[]): GeoJSON.Polygon => ({
   type: 'Polygon',

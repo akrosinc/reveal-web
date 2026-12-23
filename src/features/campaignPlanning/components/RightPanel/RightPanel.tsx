@@ -38,6 +38,8 @@ interface Props {
   isCollapsed: boolean;
   onCollapsedChange: (isCollapsed: boolean) => void;
   sites: Site[];
+  selectedSite?: Site;
+  catchment?: GeoJSON.Geometry;
   onAddSite: (geometry: SiteGeometry, typeIds: string[]) => void;
   onEditSite: (site: Site) => void;
   onDeleteSite: (identifier: string) => Promise<void>;
@@ -51,6 +53,8 @@ const RightPanel = ({
   isCollapsed,
   onCollapsedChange: setIsCollapsed,
   sites,
+  selectedSite,
+  catchment,
   onAddSite,
   onEditSite,
   onDeleteSite
@@ -150,7 +154,7 @@ const RightPanel = ({
               canEditCounts={canEditCounts}
             />
           )}
-          {activeTab === 'activity' && <ActivityTab />}
+          {activeTab === 'activity' && <ActivityTab site={selectedSite} catchment={catchment} />}
           {activeTab === 'demographics' && <DemographicsTab />}
         </>
       )}

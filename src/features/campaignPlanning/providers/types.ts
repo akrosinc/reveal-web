@@ -183,6 +183,12 @@ export interface Site {
   radius?: number;
 }
 
+export interface DirectionsResponse {
+  code: string;
+  routes?: { distance: number }[];
+  waypoints?: { distance: number }[];
+}
+
 export interface CustomLocationRequest {
   parentLocationIdentifier: string;
   locationSubtype: LocationSubtype;

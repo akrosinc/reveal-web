@@ -1,9 +1,16 @@
 import { useTranslation } from 'react-i18next';
 import { ACTIVITIES, TRANSPORT_COST, TRANSPORT_MODES } from '../../placeholderData';
+import { Site } from '../../providers/types';
+import DistanceField from './DistanceField';
 import Field from './Field';
 import styles from './RightPanel.module.css';
 
-const ActivityTab = () => {
+interface Props {
+  site?: Site;
+  catchment?: GeoJSON.Geometry;
+}
+
+const ActivityTab = ({ site, catchment }: Props) => {
   const { t } = useTranslation();
 
   return (
@@ -19,7 +26,7 @@ const ActivityTab = () => {
           </span>
         ))}
       </div>
-      <Field label={t('campaignPlanning.distanceFromFacility')} value={TRANSPORT_COST.distance} />
+      <DistanceField key={site?.identifier} site={site} catchment={catchment} />
       <Field label={t('campaignPlanning.costPerActivity')} value={TRANSPORT_COST.costPerActivity} />
       <Field label={t('campaignPlanning.fuelCost')} value={TRANSPORT_COST.fuelCost} />
       <Field label={t('campaignPlanning.totalMonthlyActivities')} value={TRANSPORT_COST.totalActivities} />

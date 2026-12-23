@@ -1,9 +1,13 @@
 import { Site } from '../providers/types';
 import { distance } from '@turf/turf';
 import {
+  formatDistance,
   getAddableTypeIds,
   getPointSiteBoundary,
+  getPolygonCenter,
+  getRouteDistance,
   getSiteAnchor,
+  getSiteCenter,
   getSegmentOutsidePoints,
   getSiteGroups,
   getSnapSegments,
@@ -201,6 +205,65 @@ describe('getSiteAnchor', () => {
 
   it('falls back to the first corner of the boundary when the site has no point', () => {
     expect(getSiteAnchor({ ...site('static', 'polygon'), locations: [], boundary: square })).toEqual([0, 0]);
+  });
+});
+
+describe('getPolygonCenter', () => {
+  it('returns the center of a polygon', () => {
+    const center = getPolygonCenter(square) as Position;
+    expect(center[0]).toBeCloseTo(5);
+    expect(center[1]).toBeCloseTo(5);
+  });
+
+  it('weighs the parts of a multipolygon by their size', () => {
+    const small = [
+      [
+        [20, 0],
+        [21, 0],
+        [21, 1],
+        [20, 1],
+        [20, 0]
+      ]
+    ];
+    const center = getPolygonCenter({ type: 'MultiPolygon', coordinates: [square.coordinates, small] }) as Position;
+    expect(center[0]).toBeGreaterThan(5);
+    expect(center[0]).toBeLessThan(5.3);
+  });
+
+  it('returns nothing for a shape without an area', () => {
+    expect(getPolygonCenter({ type: 'Point', coordinates: [1, 1] })).toBeUndefined();
+  });
+});
+
+describe('getSiteCenter', () => {
+  it('returns the center of the site boundary', () => {
+    const center = getSiteCenter({ ...site('static', 'point'), boundary: getPointSiteBoundary([5, 6], 1000) });
+    expect(center[0]).toBeCloseTo(5, 4);
+    expect(center[1]).toBeCloseTo(6, 4);
+  });
+
+  it('uses the site point when the site has no boundary', () => {
+    expect(getSiteCenter(site('static', 'point'))).toEqual([1, 1]);
+  });
+});
+
+describe('getRouteDistance', () => {
+  it('adds the gaps between the points and the nearest road to the road distance', () => {
+    const waypoints = [{ distance: 174 }, { distance: 2015 }];
+    expect(getRouteDistance({ code: 'Ok', routes: [{ distance: 14000 }], waypoints })).toBe(16189);
+  });
+
+  it('returns nothing when there is no route', () => {
+    expect(getRouteDistance({ code: 'NoRoute', routes: [] })).toBeUndefined();
+    expect(getRouteDistance({ code: 'NoSegment' })).toBeUndefined();
+  });
+});
+
+describe('formatDistance', () => {
+  it('shows meters below 1 km and kilometers above', () => {
+    expect(formatDistance(849.6)).toBe('850 m');
+    expect(formatDistance(999.7)).toBe('1.00 km');
+    expect(formatDistance(3421)).toBe('3.42 km');
   });
 });
 
